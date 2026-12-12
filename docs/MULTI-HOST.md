@@ -1,12 +1,12 @@
 # Windows 与 Linux 共用一个审批托盘
 
-PwshMCP 0.5.0 的 Windows 托盘同时接收本机 PowerShell 提权请求和多台 Linux 的 sudo 请求。信使是第一台接入的 Linux 主机。每台主机独立执行命令、保存结果和管理授权，托盘负责展示请求和发送决定。
+SudoMCP 0.6.0 的 Windows 托盘同时接收本机 PowerShell 提权请求和多台 Linux 的 sudo 请求。信使是第一台接入的 Linux 主机。每台主机独立执行命令、保存结果和管理授权，托盘负责展示请求和发送决定。
 
 ![Windows 本机和多台 Linux 的审批与执行路径](assets/approval-architecture.svg)
 
 ## 从请求到执行
 
-1. Windows Agent 通过标准输入输出连接 `PwshMcp.Agent.exe mcp`。本机服务通过命名管道通信，普通命令走普通 Worker，管理员协调器校验托盘身份后签发授权。既有 `PwshMcp.Host.exe` 仍提供 Broker、后台执行等入口。
+1. Windows Agent 通过标准输入输出连接 `SudoMcp.Agent.exe mcp`。本机服务通过命名管道通信，普通命令走普通 Worker，管理员协调器校验托盘身份后签发授权。既有 `SudoMcp.Host.exe` 仍提供 Broker、后台执行等入口。
 2. Linux Agent 在所在主机启动 `/usr/local/bin/sudomcp`。它只提供 `submit`、`status`、`output`、`cancel`、`list`。Linux Broker 从 Unix socket 的 `SO_PEERCRED` 取得内核确认的提交者 UID，校验该用户是否已登记。普通用户以本人运行时直接入队，目标为 root 或提交者本身为 root 时须有授权。
 3. 托盘主动连接各台 Linux 的 TCP 9476 端口，双方校验证书。每台主机独立同步，正常间隔 1 秒，离线后间隔 5 秒重试，单次请求超时 6 秒。版本号未变时只传回版本信息。Windows 无需开放入站端口。
 4. 待审批列表显示主机、提交者、执行身份、任务用途、工作目录、超时和参数数组。托盘以“实例 ID + 任务 ID”区分同名任务。批准或拒绝携带请求摘要和决定 ID，服务校验实例、配对证书、任务状态、摘要及期限。相同决定重复到达不会再次执行。连接中断时以源端下次同步的状态为准。
@@ -23,12 +23,12 @@ PwshMCP 0.5.0 的 Windows 托盘同时接收本机 PowerShell 提权请求和多
 
 **通行模式默认关闭。** 在主窗口或托盘右键菜单打开后，当前待处理和随后到达的可批准请求都会自动通过，范围包括所有配对主机。免打扰和全屏只影响通知。关闭通行模式后恢复人工审批，既有人工授权照常有效。已交给执行端的决定仍可能生效，关闭模式不会终止已启动的命令。如果托盘崩溃或撤销未送达，Windows 的自动授权最多保留至本次 1 分钟期限结束。重启托盘后通行模式关闭。
 
-标准请求使用 [0.75 秒请求音](../src/PwshMcp.Tray/Assets/request.wav)。通行模式在执行端确认批准后显示 4 秒浮窗并播放 [0.40 秒通行音](../src/PwshMcp.Tray/Assets/pass.wav)，点击可以提前关闭。连续批准时浮窗显示最新一项。已在授权范围内直接执行的命令不会再产生审批提醒。音效默认开启，保留用户之前的静音选择，菜单可分别试听。
+标准请求使用 [0.75 秒请求音](../src/SudoMcp.Tray/Assets/request.wav)。通行模式在执行端确认批准后显示 4 秒浮窗并播放 [0.40 秒通行音](../src/SudoMcp.Tray/Assets/pass.wav)，点击可以提前关闭。连续批准时浮窗显示最新一项。已在授权范围内直接执行的命令不会再产生审批提醒。音效默认开启，保留用户之前的静音选择，菜单可分别试听。
 
 ## 多主机连接与故障处理
 
 - 每台 Linux 有持久的实例 ID、自己的服务证书和任务库。首配时通过已核验主机密钥的 SSH 连接交换公钥资料。Windows 的设备私钥在当前用户证书库，Linux 的服务私钥留在本机。日常审批只使用双向 TLS。单个 Linux 实例当前登记一台审批设备。
-- Windows 在启动时读取 `%LOCALAPPDATA%\PwshMCP\remotes\<实例 ID>.json`。每个文件包含别名、连接地址、端口、服务端证书的 SHA-256 指纹及本机证书定位信息。重复的实例 ID 不会建立第二条连接。配对后重启托盘，右键 **执行端** 查看各主机状态和最后同步时间。
+- Windows 在启动时读取 `%LOCALAPPDATA%\SudoMCP\remotes\<实例 ID>.json`。每个文件包含别名、连接地址、端口、服务端证书的 SHA-256 指纹及本机证书定位信息。重复的实例 ID 不会建立第二条连接。配对后重启托盘，右键 **执行端** 查看各主机状态和最后同步时间。
 - 离线主机保留本次托盘进程中最后一次同步的任务摘要。该主机暂停审批和输出读取，其他主机独立工作。远端待批请求 15 分钟后失效。服务重启时标出执行结果未知的中断任务，避免自动重放。
 - Linux 每台最多 64 个未完成任务，最多并发执行 4 个。快照优先展示未完成任务，最多 128 条。标准输出和标准错误分别保留前 512 KiB。历史按 30 天和最近 1024 条清理，保留当前任务及仍需引用的授权记录。输出与参数可能包含敏感内容，应限制源端数据库的访问。
 
@@ -42,12 +42,12 @@ Windows 只对本机管理员通道作出决定，Linux 只接受本机提交端
 
 | 路径 | 职责 |
 | --- | --- |
-| `src/PwshMcp.Tray/Remotes.cs` | 证书验证、各主机同步、快照合并与操作路由 |
-| `src/PwshMcp.Tray/Vms.cs` | 统一队列、审批时限、任务输出、撤销与取消 |
-| `src/PwshMcp.Tray/TrayHost.cs`、`PassWindow.xaml` | 通行开关、提醒策略、定时浮窗 |
+| `src/SudoMcp.Tray/Remotes.cs` | 证书验证、各主机同步、快照合并与操作路由 |
+| `src/SudoMcp.Tray/Vms.cs` | 统一队列、审批时限、任务输出、撤销与取消 |
+| `src/SudoMcp.Tray/TrayHost.cs`、`PassWindow.xaml` | 通行开关、提醒策略、定时浮窗 |
 | `scripts/build.ps1` | 构建 Host、Agent、管理员入口和托盘 |
 | `scripts/make-chimes.py` | 生成两段嵌入托盘的单声道 PCM 音效 |
-| SudoMCP 项目的 `linux/`、`deploy/` | Linux MCP、Broker、systemd 单元、安装配对与配置迁移 |
+| `linux/`、`deploy/` | Linux MCP、Broker、systemd 单元、安装配对与配置迁移 |
 
 ## 界面参考
 

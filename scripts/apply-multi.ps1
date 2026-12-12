@@ -1,22 +1,22 @@
 # Upgrade only the interactive tray and stdio entry; existing brokers and workers keep their connections.
 param([string]$Source = (Join-Path $PSScriptRoot '..\artifacts\multi'), [switch]$TrayOnly)
 $ErrorActionPreference = 'Stop'
-$target = Join-Path $env:ProgramFiles 'PwshMCP'
-$tray = Join-Path $target 'PwshMcp.Tray.exe'
-$task = 'TaskHub Daemon pwshmcp'
+$target = Join-Path $env:ProgramFiles 'SudoMCP'
+$tray = Join-Path $target 'SudoMcp.Tray.exe'
+$task = 'TaskHub Daemon sudomcp'
 $backup = Join-Path $target ('backup-multi-' + (Get-Date -Format yyyyMMdd-HHmmss))
-$bases = @('PwshMcp.Tray')
-if (-not $TrayOnly) { $bases += 'PwshMcp.Agent' }
+$bases = @('SudoMcp.Tray')
+if (-not $TrayOnly) { $bases += 'SudoMcp.Agent' }
 $files = foreach ($base in $bases) {
     foreach ($suffix in 'exe','dll','pdb','deps.json','runtimeconfig.json') { "$base.$suffix" }
 }
 function Get-PwshTrayProcess {
-    Get-Process -Name 'PwshMcp.Tray' -ErrorAction SilentlyContinue | Where-Object Path -eq $tray
+    Get-Process -Name 'SudoMcp.Tray' -ErrorAction SilentlyContinue | Where-Object Path -eq $tray
 }
 function Stop-PwshTray {
     if ((Get-ScheduledTask -TaskName $task).State -eq 'Running') { Stop-ScheduledTask -TaskName $task }
     $daemon = Get-CimInstance Win32_Process -Filter "Name='taskhub-daemon-host.exe'" |
-        Where-Object { $_.CommandLine -like '*pwshmcp.toml*' }
+        Where-Object { $_.CommandLine -like '*sudomcp.toml*' }
     foreach ($d in $daemon) { Stop-Process -Id $d.ProcessId -Force -ErrorAction SilentlyContinue }
     foreach ($proc in (Get-PwshTrayProcess)) {
         Stop-Process -InputObject $proc -Force

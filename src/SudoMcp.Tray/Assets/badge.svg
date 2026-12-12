@@ -1,0 +1,10 @@
+<!-- SudoMCP badge mark. Source of truth is Glyphs.cs (same 16-unit geometry); this file is the vector reference for docs/packaging. Authored in-house. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="256" height="256">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3346C8"/>
+      <stop offset="1" stop-color="#243296"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#g)" fill-rule="evenodd" d="M5.7,1.5 H10.3 A2.2,2.2 0 0 1 12.5,3.7 V12.3 A2.2,2.2 0 0 1 10.3,14.5 H5.7 A2.2,2.2 0 0 1 3.5,12.3 V3.7 A2.2,2.2 0 0 1 5.7,1.5 Z M6.75,3.7 H9.25 A0.75,0.75 0 0 1 9.25,5.2 H6.75 A0.75,0.75 0 0 1 6.75,3.7 Z"/>
+</svg>

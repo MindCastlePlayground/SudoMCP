@@ -1,0 +1,37 @@
+# Registers the `sudomcp-workspace` permission preset alongside the shipped DSH
+# presets and sets it as the default for new sessions (users can still change
+# the default preset at any time in DSH Settings -> Permission).
+- id: permission
+  name: '@deepseek-ai/dsh-permission-presets'
+  config:
+    defaultPreset: sudomcp-workspace
+    presets:
+      read-only:
+        sandbox: read-only
+        approval: ask
+        name: Read only
+        description: Reads anything, writes nothing.
+      workspace-write:
+        sandbox: workspace-write
+        approval: ask
+        name: Workspace write
+        description: Writes inside the workspace; anything else is denied by the OS sandbox.
+      sudomcp-workspace:
+        sandbox: workspace-write
+        approval: ask
+        name: SudoMCP workspace
+        description: Workspace read/write and unrestricted reads outside the workspace; writes outside the workspace route transparently through SudoMCP for Tray approval.
+      danger-full-access:
+        sandbox: danger-full-access
+        approval: never
+        name: Full access
+        description: No confinement and no approval prompts.
+
+- insert:
+    - id: sudomcp-permission
+      name: '@sudomcp/dsh-sudomcp-permission'
+      config:
+        preset: sudomcp-workspace
+        command: 'C:/Program Files/SudoMCP/SudoMcp.Host.exe'
+        client: dsh
+        displayName: DeepSeek Harness

@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><AssemblyName Condition="'$(AgentEntry)' == 'true'">SudoMcp.Agent</AssemblyName></PropertyGroup><ItemGroup><ProjectReference Include="../SudoMcp.Shared/SudoMcp.Shared.csproj"/><ProjectReference Include="../SudoMcp.Execution/SudoMcp.Execution.csproj"/></ItemGroup></Project>

@@ -4,9 +4,9 @@
 
 ## 后台接口
 
-Shared 新增 `AdminOp { Status, Approve, Resume }`、`AdminRequest { Op, Id, ExpiresAt }`、`AdminResponse { Ok, Error, Ready, Grant }`、`AdminClient.SendAsync(request, ct)`，可选 `ExpectedHostPath`。同用户同 Windows session 的专用管道。Status 可由同用户查询，Approve/Resume 仅允许安装目录的真实 PwshMcp.Tray.exe 进程。服务器还验证 SID/session，客户端验证服务器路径。
+Shared 新增 `AdminOp { Status, Approve, Resume }`、`AdminRequest { Op, Id, ExpiresAt }`、`AdminResponse { Ok, Error, Ready, Grant }`、`AdminClient.SendAsync(request, ct)`，可选 `ExpectedHostPath`。同用户同 Windows session 的专用管道。Status 可由同用户查询，Approve/Resume 仅允许安装目录的真实 SudoMcp.Tray.exe 进程。服务器还验证 SID/session，客户端验证服务器路径。
 
-Host `admin` 模式必须在受保护 Program Files/PwshMCP 中以管理员身份运行。由最高权限计划任务在指定用户登录时启动；仅接受批准/恢复，不接受命令正文。批准转交现有 broker，然后启动现有 elevated worker，父进程绑定协调器。协调器退出/注销后 worker 停止。每次独立命令沿用 FreshEnvironment + 独立子进程。broker 的原有管理员批准门槛保留，MCP 无批准工具。
+Host `admin` 模式必须在受保护 Program Files/SudoMCP 中以管理员身份运行。由最高权限计划任务在指定用户登录时启动；仅接受批准/恢复，不接受命令正文。批准转交现有 broker，然后启动现有 elevated worker，父进程绑定协调器。协调器退出/注销后 worker 停止。每次独立命令沿用 FreshEnvironment + 独立子进程。broker 的原有管理员批准门槛保留，MCP 无批准工具。
 
 ## UI（Claude 独占实现）
 
@@ -14,9 +14,9 @@ Host `admin` 模式必须在受保护 Program Files/PwshMCP 中以管理员身�
 
 ## 安装
 
-计划任务实际入口为无控制台窗口的 `PwshMcp.Admin.exe`，固定以 CreateNoWindow 启动同目录 Host.exe admin 并等待其退出；不接收外部启动参数，协调器异常退出可由任务计划程序观察。
+计划任务实际入口为无控制台窗口的 `SudoMcp.Admin.exe`，固定以 CreateNoWindow 启动同目录 Host.exe admin 并等待其退出；不接收外部启动参数，协调器异常退出可由任务计划程序观察。
 
-新增 scripts/install-desktop.ps1：必须管理员启动，输入目标 UserSid（普通调用者提前记录）、Source。验证用户属于当前安装管理员 SID，不支持凭另一个管理员账号给标准用户静默授予提权入口。Program Files/PwshMCP 安装且 ACL 仅 SYSTEM/Administrators 写，普通用户读执行。注册 UserSid + InteractiveToken + Highest 任务，启动固定 PwshMcp.Admin.exe，再由其启动 Host.exe admin；无任意脚本/参数输入、无密码保存。创建目标用户托盘登录启动入口，立即启动计划任务，普通托盘由外层普通用户启动。保留原服务安装独立入口，不同时部署该服务。
+新增 scripts/install-desktop.ps1：必须管理员启动，输入目标 UserSid（普通调用者提前记录）、Source。验证用户属于当前安装管理员 SID，不支持凭另一个管理员账号给标准用户静默授予提权入口。Program Files/SudoMCP 安装且 ACL 仅 SYSTEM/Administrators 写，普通用户读执行。注册 UserSid + InteractiveToken + Highest 任务，启动固定 SudoMcp.Admin.exe，再由其启动 Host.exe admin；无任意脚本/参数输入、无密码保存。创建目标用户托盘登录启动入口，立即启动计划任务，普通托盘由外层普通用户启动。保留原服务安装独立入口，不同时部署该服务。
 
 ## 验收
 

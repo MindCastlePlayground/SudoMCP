@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 890" width="1440" height="890" role="img" aria-labelledby="title desc">
-  <title id="title">PwshMCP 与 SudoMCP 多主机审批架构</title>
+  <title id="title">SudoMCP 多主机审批架构</title>
   <desc id="desc">Windows 托盘通过命名管道访问本机服务，通过双向 TLS 分别访问信使及其他已配对 Linux 主机。命令由提交方所在的主机执行和记录。</desc>
   <defs>
     <marker id="b" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0 0 8 4 0 8Z" fill="#4855b8"/></marker>
@@ -22,7 +22,7 @@
   <text x="72" y="189" class="head blue">Windows · 本机</text>
   <rect x="72" y="219" width="436" height="86" rx="14" class="card"/>
   <text x="95" y="253" class="label">本机 Agent</text>
-  <text x="95" y="282" class="detail">stdio → PwshMcp.Agent.exe</text>
+  <text x="95" y="282" class="detail">stdio → SudoMcp.Agent.exe</text>
   <path d="M290 305V350" class="local"/>
   <rect x="72" y="353" width="436" height="116" rx="14" class="card"/>
   <text x="95" y="389" class="label">Windows Broker 与管理员协调器</text>
@@ -31,7 +31,7 @@
   <path d="M290 473V558" class="local" marker-start="url(#b)"/>
   <text x="307" y="522" class="small blue">命名管道</text>
   <rect x="72" y="561" width="436" height="206" rx="16" fill="#3644a4"/>
-  <text x="95" y="603" class="head white">PwshMCP 托盘与审批窗口</text>
+  <text x="95" y="603" class="head white">SudoMCP 托盘与审批窗口</text>
   <text x="95" y="640" class="detail pale">主机状态 · 请求队列 · 授权 · 任务输出</text>
   <path d="M95 662H484" stroke="#808bd4"/>
   <text x="95" y="698" class="detail white">标准模式　查看参数后批准或拒绝</text>

@@ -8,7 +8,7 @@ import uuid
 
 class Integration:
     ROOT = Path(__file__).resolve().parent.parent
-    HOST = ROOT / 'artifacts/test/PwshMcp.Host.exe'
+    HOST = ROOT / 'artifacts/test/SudoMcp.Host.exe'
     FLAGS = subprocess.CREATE_NO_WINDOW
     CLIENT = 'integration-' + uuid.uuid4().hex[:8]
     INVALID_NAMES = ('', 'bad\nname', 'x' * 121)

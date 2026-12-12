@@ -14,7 +14,7 @@ A single Windows developer/operator who lets capable AI coding agents (MCP clien
 
 ## Product Purpose
 
-PwshMCP gives AI agents PowerShell execution with a fresh environment per command. Administrator execution is gated by one human decision: a time-bounded grant approved through a single user-initiated UAC prompt. The tray is where that human sees requests, approves or denies them, revokes access, and watches tasks.
+SudoMCP gives AI agents PowerShell execution with a fresh environment per command. Administrator execution is gated by one human decision: a time-bounded grant approved through a single user-initiated UAC prompt. The tray is where that human sees requests, approves or denies them, revokes access, and watches tasks.
 
 Success: the user notices a request without being interrupted, understands exactly who asks for what and what will run, approves in one deliberate act, and can end access instantly.
 
@@ -39,7 +39,7 @@ Grant-based delegation: one approval covers later commands from that client unti
 
 ## Brand Commitments
 
-Name "PwshMCP". No mascots. No stock app icons; icons are drawn in-house.
+Name "SudoMCP". No mascots. No stock app icons; icons are drawn in-house.
 
 ## Evidence on Hand
 

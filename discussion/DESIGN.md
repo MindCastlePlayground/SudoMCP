@@ -1,4 +1,4 @@
-# PwshMCP 完整设计建议
+# SudoMCP 完整设计建议
 
 > 本文为前一轮讨论记录。用户进一步明确愿意信任模型、减少审批并要求环境更新可见后，当前建议以 [DESIGN-TRUSTED.md](DESIGN-TRUSTED.md) 为准；下文保留历史取舍。
 

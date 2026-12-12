@@ -2,12 +2,12 @@ param([switch]$RemoveFiles)
 $ErrorActionPreference='Stop'
 
 class DesktopRemove {
-    static [string]$TaskPrefix='PwshMCP-Admin-'
-    static [string]$RunName='PwshMCP'
-    static [string]$HostName='PwshMcp.Host.exe'
-    static [string]$TrayName='PwshMcp.Tray.exe'
-    static [string]$InstallName='PwshMCP'
-    static [string]$DataName='PwshMCP'
+    static [string]$TaskPrefix='SudoMCP-Admin-'
+    static [string]$RunName='SudoMCP'
+    static [string]$HostName='SudoMcp.Host.exe'
+    static [string]$TrayName='SudoMcp.Tray.exe'
+    static [string]$InstallName='SudoMCP'
+    static [string]$DataName='SudoMCP'
 
     static [void] Check([string]$Path) {
         $item=Get-Item -LiteralPath $Path -Force

@@ -1,16 +1,16 @@
 param(
     [string]$Source = 'artifacts/tray-gui-polish',
     [string]$Log,
-    [string]$Task = 'TaskHub Daemon pwshmcp'
+    [string]$Task = 'TaskHub Daemon sudomcp'
 )
 $ErrorActionPreference = 'Stop'
 
 class TrayUpdate {
-    static [string]$Target = 'C:\Program Files\PwshMCP'
-    static [string[]]$Files = @('PwshMcp.Tray.dll', 'PwshMcp.Tray.exe', 'PwshMcp.Tray.pdb')
-    static [string]$TrayName = 'PwshMcp.Tray.exe'
+    static [string]$Target = 'C:\Program Files\SudoMCP'
+    static [string[]]$Files = @('SudoMcp.Tray.dll', 'SudoMcp.Tray.exe', 'SudoMcp.Tray.pdb')
+    static [string]$TrayName = 'SudoMcp.Tray.exe'
     static [string]$DaemonName = 'taskhub-daemon-host.exe'
-    static [string]$DaemonConfig = 'pwshmcp.toml'
+    static [string]$DaemonConfig = 'sudomcp.toml'
 
     static [void] Say([string]$Path, [string]$Message) {
         Add-Content -LiteralPath $Path -Value ('[{0}] {1}' -f (Get-Date -Format 'HH:mm:ss'), $Message) -Encoding UTF8

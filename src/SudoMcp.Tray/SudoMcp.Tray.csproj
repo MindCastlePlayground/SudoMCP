@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>SudoMcp.Tray</AssemblyName>
+    <RootNamespace>SudoMcp.Tray</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon Condition="Exists('Assets\app.ico')">Assets\app.ico</ApplicationIcon>
+    <Product>SudoMCP</Product>
+    <Version>0.6.0</Version>
+    <!-- WPF reads PerMonitorV2 from the manifest; the WinForms-only API the analyzer suggests doesn't apply to WPF windows. -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SudoMcp.Shared\SudoMcp.Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\request.wav;Assets\pass.wav" />
+    <None Include="Assets\chime.wav" CopyToOutputDirectory="PreserveNewest" Condition="Exists('Assets\chime.wav')" />
+    <InternalsVisibleTo Include="SudoMcp.Notification.Tests" />
+    <InternalsVisibleTo Include="SudoMcp.Window.Tests" />
+  </ItemGroup>
+</Project>

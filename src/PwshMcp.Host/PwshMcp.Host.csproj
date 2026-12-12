@@ -1,1 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><AssemblyName Condition="'$(AgentEntry)' == 'true'">PwshMcp.Agent</AssemblyName></PropertyGroup><ItemGroup><ProjectReference Include="../PwshMcp.Shared/PwshMcp.Shared.csproj"/><ProjectReference Include="../PwshMcp.Execution/PwshMcp.Execution.csproj"/></ItemGroup></Project>

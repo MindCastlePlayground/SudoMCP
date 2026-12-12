@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="src/PwshMcp.Tray/Assets/badge.svg" width="96" height="96" alt="PwshMCP 图标">
+<img src="src/SudoMcp.Tray/Assets/badge.svg" width="96" height="96" alt="SudoMCP 图标">
 
-# PwshMCP
+# SudoMCP
 
 **在 Windows 托盘审批本机 PowerShell 和远端 Linux sudo 请求**<br>
 管理员命令在托盘中批准，不再逐条弹出 UAC；默认每条独立命令都从全新环境开始。
@@ -10,18 +10,18 @@
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D4)](#环境要求)
 [![.NET 8](https://img.shields.io/badge/.NET-8-512BD4)](#环境要求)
 [![MCP stdio](https://img.shields.io/badge/MCP-stdio-3346C8)](#mcp-工具)
-[![Source 0.5.0](https://img.shields.io/badge/source-0.5.0-3346C8)](#version-note)
-[![Latest release](https://img.shields.io/github/v/release/MindCastlePlayground/PwshMCP?label=latest%20release)](https://github.com/MindCastlePlayground/PwshMCP/releases)
+[![Source 0.6.0](https://img.shields.io/badge/source-0.6.0-3346C8)](#version-note)
+[![Latest release](https://img.shields.io/github/v/release/MindCastlePlayground/SudoMCP?label=latest%20release)](https://github.com/MindCastlePlayground/SudoMCP/releases)
 
 **中文** · [English](README.en.md)
 
-[快速开始](#快速开始) · [MCP 工具](#mcp-工具) · [信任边界](#信任边界) · [文档](#文档) · [问题反馈](https://github.com/MindCastlePlayground/PwshMCP/issues)
+[快速开始](#快速开始) · [MCP 工具](#mcp-工具) · [信任边界](#信任边界) · [文档](#文档) · [问题反馈](https://github.com/MindCastlePlayground/SudoMCP/issues)
 
 </div>
 
 ---
 
-PwshMCP 由一个本地 stdio MCP 服务和一个 Windows 托盘应用组成。安装时用一次管理员授权，为**当前用户**建立后台管理员执行入口；之后 Agent 发起的管理员请求通过不抢焦点的原生窗口提醒，可直接选择有效期并批准，也可在托盘中处理。
+SudoMCP 由一个本地 stdio MCP 服务和一个 Windows 托盘应用组成。安装时用一次管理员授权，为**当前用户**建立后台管理员执行入口；之后 Agent 发起的管理员请求通过不抢焦点的原生窗口提醒，可直接选择有效期并批准，也可在托盘中处理。
 
 同一托盘可连接多台安装了 SudoMCP 的 Linux 主机。**通行模式**默认关闭，开启后自动批准本机和各配对主机的待处理及新请求。非免打扰且未全屏时显示 4 秒通行提示。标准请求与通行提示有独立音效，可在菜单试听。详见[多主机设计与架构图](docs/MULTI-HOST.md)及[请求通知与快捷批准](docs/NOTIFICATIONS.md)。
 
@@ -30,7 +30,7 @@ PwshMCP 由一个本地 stdio MCP 服务和一个 Windows 托盘应用组成。�
 <a id="version-note"></a>
 
 > [!IMPORTANT]
-> **当前源码版本为 0.5.0。** 多主机功能请[从源码构建](#快速开始)，远端需另装 SudoMCP。使用旧版时可下载 [v0.4.1 发布包](https://github.com/MindCastlePlayground/PwshMCP/releases/tag/v0.4.1)，解压后在解压目录按下方安装步骤操作。发布包包含桌面协调器、双语托盘和安装脚本，运行需要 .NET 8 Desktop Runtime。变更和验证范围见 Release 说明。
+> **当前源码版本为 0.6.0。** 从源码构建 Windows 程序，按[部署说明](DESIGN.md)安装 Linux 端。两端均使用 `sudomcp` 作为 MCP 配置名。
 
 ## 核心能力
 
@@ -61,11 +61,11 @@ flowchart LR
 ## 托盘批准界面
 
 <p align="center">
-  <img src="docs/assets/tray-zh.png" width="760" alt="PwshMCP 托盘：一条待批准的管理员请求，有效期选择浮层已展开">
+  <img src="docs/assets/tray-zh.png" width="760" alt="SudoMCP 托盘：一条待批准的管理员请求，可查看授权范围">
 </p>
 
 <p align="center"><sub>
-0.4.0 待批准请求与“有效期”浮层示意。由真实 WPF 控件离线渲染，填充的是用于压力测试长文本折行的合成数据，不是真实任务记录；渲染早于最新的滚动条样式调整，细节可能与当前版本略有不同。
+SudoMCP 的 Windows 审批窗口，使用示例任务展示标准授权流程。
 </sub></p>
 
 ## 快速开始
@@ -85,8 +85,8 @@ flowchart LR
 **1. 构建**
 
 ```powershell
-git clone https://github.com/MindCastlePlayground/PwshMCP.git
-cd PwshMCP
+git clone https://github.com/MindCastlePlayground/SudoMCP.git
+cd SudoMCP
 powershell -NoProfile -File scripts/build.ps1 -Output artifacts/package
 ```
 
@@ -99,16 +99,16 @@ powershell -NoProfile -File scripts/install-desktop.ps1 -UserSid $sid -Source ar
 
 安装器会：
 
-- 把程序装到受保护的 `%ProgramFiles%\PwshMCP`；
-- 注册最高权限登录计划任务 `PwshMCP-Admin-<SID>`，并在当前用户（HKCU）下添加托盘登录启动项；
+- 把程序装到受保护的 `%ProgramFiles%\SudoMCP`；
+- 注册最高权限登录计划任务 `SudoMCP-Admin-<SID>`，并在当前用户（HKCU）下添加托盘登录启动项；
 - **不保存任何密码**。
 
-若目标目录中仍有 PwshMCP 进程在运行，或检测到旧服务模式，安装器会拒绝继续。
+若目标目录中仍有 SudoMCP 进程在运行，或检测到旧服务模式，安装器会拒绝继续。
 
 **3. 打开托盘** —— 回到**普通权限** PowerShell：
 
 ```powershell
-& "$env:ProgramFiles\PwshMCP\PwshMcp.Tray.exe" --show
+& "$env:ProgramFiles\SudoMCP\SudoMcp.Tray.exe" --show
 ```
 
 看到“已连接”和“执行器就绪”即完成安装。
@@ -118,13 +118,13 @@ powershell -NoProfile -File scripts/install-desktop.ps1 -UserSid $sid -Source ar
 
 **4. 连接 Agent**
 
-下例使用 0.5.0 的 stdio 入口。若安装的是 0.4.1 发布包，请将可执行文件名改为 `PwshMcp.Host.exe`。按实际安装目录调整路径。
+Windows 和 Linux 使用相同的服务名。下例为 Windows 的 stdio 入口，请按实际安装目录调整路径。
 
 ```json
 {
   "mcpServers": {
-    "pwsh": {
-      "command": "C:/Program Files/PwshMCP/PwshMcp.Agent.exe",
+    "sudomcp": {
+      "command": "C:/Program Files/SudoMCP/SudoMcp.Agent.exe",
       "args": ["mcp", "--client", "codex", "--display-name", "Codex"]
     }
   }
@@ -134,8 +134,8 @@ powershell -NoProfile -File scripts/install-desktop.ps1 -UserSid $sid -Source ar
 Codex `config.toml` 对应写法：
 
 ```toml
-[mcp_servers.pwsh]
-command = 'C:/Program Files/PwshMCP/PwshMcp.Agent.exe'
+[mcp_servers.sudomcp]
+command = 'C:/Program Files/SudoMCP/SudoMcp.Agent.exe'
 args = ["mcp", "--client", "codex", "--display-name", "Codex"]
 ```
 
@@ -178,7 +178,7 @@ args = ["mcp", "--client", "codex", "--display-name", "Codex"]
 **授权范围**
 
 - 授权绑定 **客户端键 + 用户 SID + 当前 Windows 登录会话**，覆盖该客户端之后请求执行的管理员命令，**不限于某个任务名或单条命令**。
-- `--client` 和 `--display-name` 都不是经过认证的模型身份；PwshMCP 不承诺隔离同一用户下的恶意进程。
+- `--client` 和 `--display-name` 都不是经过认证的模型身份；SudoMCP 不承诺隔离同一用户下的恶意进程。
 
 **执行能力**
 
@@ -191,7 +191,7 @@ args = ["mcp", "--client", "codex", "--display-name", "Codex"]
 - 锁屏**不会**结束授权；注销会结束管理员执行能力；到期或撤销后不再派发新任务。
 - Broker 重启会使所有待批和有效授权失效；未完成的任务标记为“结果未知”，**不会自动重跑**。
 - 连接或执行器离线时，点击顶部状态或托盘菜单的“修复连接”打开恢复窗口。先尝试重新连接或启动已注册的执行器；只有明确点击备用管理员启动按钮才会弹 UAC。重启本地代理会使当前授权失效，界面会先提示确认。详见[恢复界面说明](docs/UI-RECOVERY.md)。
-- Agent 宿主自身的审批规则独立存在，PwshMCP 不会替你取消。
+- Agent 宿主自身的审批规则独立存在，SudoMCP 不会替你取消。
 
 **数据与身份**
 
@@ -200,7 +200,7 @@ args = ["mcp", "--client", "codex", "--display-name", "Codex"]
 
 ## 升级与卸载
 
-**升级**：先结束任务，关闭安装目录中的所有 PwshMCP 进程，再以同一用户的管理员身份重新运行桌面安装器。安装器会备份原文件；Broker 重启后需要重新批准。
+**升级**：先结束任务，关闭安装目录中的所有 SudoMCP 进程，再以同一用户的管理员身份重新运行桌面安装器。安装器会备份原文件；Broker 重启后需要重新批准。
 
 **卸载**：在管理员 PowerShell 中执行：
 
@@ -229,7 +229,7 @@ powershell -NoProfile -File scripts/uninstall-desktop.ps1
 | 界面 | [UI 行为与检查](docs/UI-0.4.0.md) |
 | 验证 | [环境验证](docs/ENVIRONMENT-RESULT.md) · [0.4.0 验收记录](docs/ACCEPTANCE-0.4.0.md) |
 | 身份 | [模型来源验证](docs/MODEL-EVIDENCE.md) · [Agent 身份边界](docs/AGENT-IDENTITY.md) |
-| 发布 | [Releases](https://github.com/MindCastlePlayground/PwshMCP/releases) |
+| 发布 | [Releases](https://github.com/MindCastlePlayground/SudoMCP/releases) |
 
 ## 参与贡献
 

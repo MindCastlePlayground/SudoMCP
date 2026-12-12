@@ -1,0 +1,29 @@
+{
+  "name": "@sudomcp/dsh-sudomcp-permission",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DeepSeek Harness permission preset: workspace read/write + automatic out-of-workspace read, with out-of-workspace writes transparently routed to SudoMCP for Tray approval.",
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "lib/*.js",
+    "cordis.patch.yml",
+    "README.md",
+    "README.zh.md",
+    "test/*.test.mjs"
+  ],
+  "scripts": {
+    "test": "node --test test/inspect.test.mjs test/mcp-client.test.mjs test/plugin.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

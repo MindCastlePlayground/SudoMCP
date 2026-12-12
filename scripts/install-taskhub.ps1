@@ -5,14 +5,14 @@ param(
 $ErrorActionPreference = 'Stop'
 
 class TaskHubInstall {
-    static [string]$Id = 'pwshmcp'
-    static [string]$Exe = 'C:/Program Files/PwshMCP/PwshMcp.Tray.exe'
+    static [string]$Id = 'sudomcp'
+    static [string]$Exe = 'C:/Program Files/SudoMCP/SudoMcp.Tray.exe'
     static [string]$RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-    static [string]$RunName = 'PwshMCP'
+    static [string]$RunName = 'SudoMCP'
     static [string]$Worker = 'TaskHubWorker'
-    static [string]$Task = 'TaskHub Daemon pwshmcp'
-    static [string]$ManifestName = 'pwshmcp.toml'
-    static [string]$SourceManifestName = 'pwshmcp.daemon.toml'
+    static [string]$Task = 'TaskHub Daemon sudomcp'
+    static [string]$ManifestName = 'sudomcp.toml'
+    static [string]$SourceManifestName = 'sudomcp.daemon.toml'
 
     static [void] Admin() {
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -60,7 +60,7 @@ try {
     $sourceCfg = Join-Path $TaskHub 'config\worker.toml'
     $installedManifest = Join-Path $Root ('config\daemons\' + [TaskHubInstall]::ManifestName)
     $sourceManifest = Join-Path $TaskHub ('config\' + [TaskHubInstall]::SourceManifestName)
-    $bridge = Join-Path $Root 'daemons\pwshmcp'
+    $bridge = Join-Path $Root 'daemons\sudomcp'
     $workerStatus = Join-Path $Root 'data\worker-status.json'
     $daemonStatus = Join-Path $bridge 'status.json'
     $daemonTool = Join-Path $TaskHub 'tools\daemon.ps1'
@@ -69,8 +69,8 @@ try {
     $trayExe = [IO.Path]::GetFullPath([TaskHubInstall]::Exe)
     if (-not (Test-Path -LiteralPath $trayExe -PathType Leaf)) { throw "Tray executable not found: $trayExe" }
     if (-not (Test-Path -LiteralPath $hostExe -PathType Leaf) -or -not (Test-Path -LiteralPath $daemonTool -PathType Leaf)) { throw 'TaskHub daemon host or registration script is missing.' }
-    if ((Test-Path -LiteralPath $installedManifest) -or (Test-Path -LiteralPath $sourceManifest)) { throw 'PwshMCP daemon manifest already exists; inspect before retry.' }
-    if (Get-ScheduledTask -TaskName ([TaskHubInstall]::Task) -ErrorAction SilentlyContinue) { throw 'PwshMCP daemon task already exists; inspect before retry.' }
+    if ((Test-Path -LiteralPath $installedManifest) -or (Test-Path -LiteralPath $sourceManifest)) { throw 'SudoMCP daemon manifest already exists; inspect before retry.' }
+    if (Get-ScheduledTask -TaskName ([TaskHubInstall]::Task) -ErrorAction SilentlyContinue) { throw 'SudoMCP daemon task already exists; inspect before retry.' }
     $worker = Get-Service -Name ([TaskHubInstall]::Worker)
     $workerWasRunning = $worker.Status -eq 'Running'
     if (-not $workerWasRunning) { throw 'TaskHub Worker must already be running.' }
@@ -84,7 +84,7 @@ try {
     if ($runProp) { $runExisted = $true; $oldRun = $runProp.([TaskHubInstall]::RunName) }
 
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
-    $backupDir = Join-Path $Root ('backups\pwshmcp-' + $stamp)
+    $backupDir = Join-Path $Root ('backups\sudomcp-' + $stamp)
     New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
     & icacls.exe $backupDir '/inheritance:r' '/grant:r' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Backup directory ACL failed.' }
@@ -107,11 +107,11 @@ try {
     $workerStopped = $true
     $bridgeConfig = $bridge.Replace('\', '/')
     $manifest = @"
-id = "pwshmcp"
-name = "PwshMCP"
-program = "C:/Program Files/PwshMCP/PwshMcp.Tray.exe"
+id = "sudomcp"
+name = "SudoMCP"
+program = "C:/Program Files/SudoMCP/SudoMcp.Tray.exe"
 args = []
-cwd = "C:/Program Files/PwshMCP"
+cwd = "C:/Program Files/SudoMCP"
 bridge_dir = "$bridgeConfig"
 auto_start = true
 restart_seconds = 5
@@ -139,10 +139,10 @@ restart_seconds = 5
         }
         Start-Sleep -Milliseconds 300
     } while ([DateTime]::UtcNow -lt $deadline)
-    if (-not $ready) { throw 'PwshMCP bridge did not report running with the matching live tray PID within 15 seconds.' }
+    if (-not $ready) { throw 'SudoMCP bridge did not report running with the matching live tray PID within 15 seconds.' }
     $receiptPath = Join-Path $backupDir 'receipt.json'
     [ordered]@{ outcome='installed'; id=[TaskHubInstall]::Id; task=[TaskHubInstall]::Task; userSid=$interactiveSid; bridge=$bridge; backup=$backupDir; timestamp=[DateTime]::UtcNow.ToString('o') } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $receiptPath -Encoding UTF8
-    Write-Output "Installed PwshMCP TaskHub daemon. Backup: $backupDir"
+    Write-Output "Installed SudoMCP TaskHub daemon. Backup: $backupDir"
 } catch {
     $failure = $_
     if ($backupDir -and (Test-Path -LiteralPath $backupDir)) {
@@ -162,7 +162,7 @@ restart_seconds = 5
             if ($runExisted) { New-ItemProperty -LiteralPath ([TaskHubInstall]::RunKey) -Name ([TaskHubInstall]::RunName) -PropertyType String -Value $oldRun -Force | Out-Null }
             elseif (Test-Path -LiteralPath ([TaskHubInstall]::RunKey)) { Remove-ItemProperty -LiteralPath ([TaskHubInstall]::RunKey) -Name ([TaskHubInstall]::RunName) -ErrorAction SilentlyContinue }
             if ($workerWasRunning -and ($changed -or $workerStopped)) { [TaskHubInstall]::Service([TaskHubInstall]::Worker, 'Running') }
-            [ordered]@{ outcome='failed-rolled-back'; error=$failure.Exception.Message; backup=$backupDir; trayRestart='Launch PwshMcp.Tray.exe from the normal user session if it was running before this attempt.'; timestamp=[DateTime]::UtcNow.ToString('o') } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $backupDir 'receipt.json') -Encoding UTF8
+            [ordered]@{ outcome='failed-rolled-back'; error=$failure.Exception.Message; backup=$backupDir; trayRestart='Launch SudoMcp.Tray.exe from the normal user session if it was running before this attempt.'; timestamp=[DateTime]::UtcNow.ToString('o') } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $backupDir 'receipt.json') -Encoding UTF8
         } catch { Write-Warning ('Rollback incomplete: ' + $_.Exception.Message + '; backup: ' + $backupDir) }
     }
     throw $failure

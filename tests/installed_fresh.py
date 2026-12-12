@@ -54,8 +54,8 @@ class Names:
     METHOD_LIST = 'tools/list'
     METHOD_CALL = 'tools/call'
     CLIENT = 'codex'
-    ENV_KEY = 'PwshMcpFresh_' + uuid.uuid4().hex
-    LOCAL_KEY = 'PwshMcpLocal_' + uuid.uuid4().hex
+    ENV_KEY = 'SudoMcpFresh_' + uuid.uuid4().hex
+    LOCAL_KEY = 'SudoMcpLocal_' + uuid.uuid4().hex
     REGISTRY = r'Environment'
     CLIENT_INFO = 'clientInfo'
     CLIENT_NAME = 'name'
@@ -70,8 +70,8 @@ class Names:
 class InstalledFresh:
     def __init__(self, host, elevated, client):
         self.host = Path(host).resolve(strict=True)
-        if self.host.name.lower() != 'pwshmcp.host.exe':
-            raise ValueError('--host must point to the exact PwshMcp.Host.exe')
+        if self.host.name.lower() != 'sudomcp.host.exe':
+            raise ValueError('--host must point to the exact SudoMcp.Host.exe')
         self.elevated = elevated
         self.client = client
         self.proc = None

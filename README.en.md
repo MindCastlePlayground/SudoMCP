@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="src/PwshMcp.Tray/Assets/badge.svg" width="96" height="96" alt="PwshMCP icon">
+<img src="src/SudoMcp.Tray/Assets/badge.svg" width="96" height="96" alt="SudoMCP icon">
 
-# PwshMCP
+# SudoMCP
 
 **A Windows PowerShell MCP server for local agents**<br>
 Approve elevated commands in the tray instead of a UAC prompt per command. Independent commands start in a fresh environment by default.
@@ -10,18 +10,18 @@ Approve elevated commands in the tray instead of a UAC prompt per command. Indep
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D4)](#requirements)
 [![.NET 8](https://img.shields.io/badge/.NET-8-512BD4)](#requirements)
 [![MCP stdio](https://img.shields.io/badge/MCP-stdio-3346C8)](#mcp-tools)
-[![Source 0.5.0](https://img.shields.io/badge/source-0.5.0-3346C8)](#version-note)
-[![Latest release](https://img.shields.io/github/v/release/MindCastlePlayground/PwshMCP?label=latest%20release)](https://github.com/MindCastlePlayground/PwshMCP/releases)
+[![Source 0.6.0](https://img.shields.io/badge/source-0.6.0-3346C8)](#version-note)
+[![Latest release](https://img.shields.io/github/v/release/MindCastlePlayground/SudoMCP?label=latest%20release)](https://github.com/MindCastlePlayground/SudoMCP/releases)
 
 [中文](README.md) · **English**
 
-[Quick start](#quick-start) · [MCP tools](#mcp-tools) · [Trust boundaries](#trust-boundaries) · [Documentation](#documentation) · [Issues](https://github.com/MindCastlePlayground/PwshMCP/issues)
+[Quick start](#quick-start) · [MCP tools](#mcp-tools) · [Trust boundaries](#trust-boundaries) · [Documentation](#documentation) · [Issues](https://github.com/MindCastlePlayground/SudoMCP/issues)
 
 </div>
 
 ---
 
-PwshMCP consists of a local stdio MCP server and a Windows tray app. You authorize installation as administrator once, which sets up a background elevated execution entry point for the **current user**. New requests appear in a native window without stealing focus. Pick a lifetime and approve there, or use the tray.
+SudoMCP consists of a local stdio MCP server and a Windows tray app. You authorize installation as administrator once, which sets up a background elevated execution entry point for the **current user**. New requests appear in a native window without stealing focus. Pick a lifetime and approve there, or use the tray.
 
 The Windows tray can also review sudo requests from paired Linux hosts running SudoMCP. Auto-approve starts off. When enabled it approves pending and new requests across all hosts. Each automatic approval shows a four-second notification unless muted or full screen. The menu previews both chimes. See the [architecture diagram](docs/MULTI-HOST.md) and [notification behavior](docs/NOTIFICATIONS.md).
 
@@ -30,7 +30,7 @@ Completed tasks are encrypted on disk, with the latest 100 summaries and all liv
 <a id="version-note"></a>
 
 > [!IMPORTANT]
-> **Source version 0.5.0** supports multiple hosts. [Build from source](#quick-start) and install SudoMCP on each Linux host. For the earlier Windows version, download and extract the [v0.4.1 package](https://github.com/MindCastlePlayground/PwshMCP/releases/tag/v0.4.1), then follow the installation steps below from the extracted directory. The package includes the desktop coordinator, bilingual tray and installation scripts. With 0.4.1, use `PwshMcp.Host.exe` in place of `PwshMcp.Agent.exe` in the configuration examples. It requires .NET 8 Desktop Runtime. See the release notes for changes and verification scope.
+> **Source version 0.6.0.** Build the Windows applications from source and follow the [deployment guide](DESIGN.md) for Linux. Both platforms use the `sudomcp` MCP server key.
 
 ## Features
 
@@ -61,11 +61,11 @@ flowchart LR
 ## Tray approval UI
 
 <p align="center">
-  <img src="docs/assets/tray-en.png" width="760" alt="PwshMCP tray: a pending elevated request with the lifetime picker open">
+  <img src="docs/assets/tray-en.png" width="760" alt="SudoMCP tray: a pending elevated request">
 </p>
 
 <p align="center"><sub>
-Illustration of a pending 0.4.0 request with the “Lasts” lifetime picker open. It is an offline rendering of the real WPF controls, filled with synthetic data that stress-tests long-text wrapping, not real activity. It predates the latest scrollbar styling, so details may differ slightly from the current build.
+SudoMCP for Windows showing a sample approval request.
 </sub></p>
 
 ## Quick start
@@ -85,8 +85,8 @@ Illustration of a pending 0.4.0 request with the “Lasts” lifetime picker ope
 **1. Build**
 
 ```powershell
-git clone https://github.com/MindCastlePlayground/PwshMCP.git
-cd PwshMCP
+git clone https://github.com/MindCastlePlayground/SudoMCP.git
+cd SudoMCP
 powershell -NoProfile -File scripts/build.ps1 -Output artifacts/package
 ```
 
@@ -99,16 +99,16 @@ powershell -NoProfile -File scripts/install-desktop.ps1 -UserSid $sid -Source ar
 
 The installer:
 
-- installs into the protected `%ProgramFiles%\PwshMCP`;
-- registers the highest-privilege logon task `PwshMCP-Admin-<SID>` and a per-user (HKCU) tray startup entry;
+- installs into the protected `%ProgramFiles%\SudoMCP`;
+- registers the highest-privilege logon task `SudoMCP-Admin-<SID>` and a per-user (HKCU) tray startup entry;
 - **stores no password**.
 
-It refuses to continue while PwshMCP processes are still running from the target directory, or when it detects the legacy service mode.
+It refuses to continue while SudoMCP processes are still running from the target directory, or when it detects the legacy service mode.
 
 **3. Open the tray** from **ordinary, unelevated** PowerShell:
 
 ```powershell
-& "$env:ProgramFiles\PwshMCP\PwshMcp.Tray.exe" --show
+& "$env:ProgramFiles\SudoMCP\SudoMcp.Tray.exe" --show
 ```
 
 Once you see “Connected” and “Executor ready”, installation is done.
@@ -121,8 +121,8 @@ Once you see “Connected” and “Executor ready”, installation is done.
 ```json
 {
   "mcpServers": {
-    "pwsh": {
-      "command": "C:/Program Files/PwshMCP/PwshMcp.Agent.exe",
+    "sudomcp": {
+      "command": "C:/Program Files/SudoMCP/SudoMcp.Agent.exe",
       "args": ["mcp", "--client", "codex", "--display-name", "Codex"]
     }
   }
@@ -132,8 +132,8 @@ Once you see “Connected” and “Executor ready”, installation is done.
 Equivalent Codex `config.toml` entry:
 
 ```toml
-[mcp_servers.pwsh]
-command = 'C:/Program Files/PwshMCP/PwshMcp.Agent.exe'
+[mcp_servers.sudomcp]
+command = 'C:/Program Files/SudoMCP/SudoMcp.Agent.exe'
 args = ["mcp", "--client", "codex", "--display-name", "Codex"]
 ```
 
@@ -176,7 +176,7 @@ This section explains grant scope, the effects of revocation and how audit data 
 **Grant scope**
 
 - A grant is bound to **client key + user SID + the current Windows sign-in**. It covers later elevated commands requested by that client, **not just one task name or one command**.
-- Neither `--client` nor `--display-name` is an authenticated model identity. PwshMCP does not promise isolation from malicious processes running as the same user.
+- Neither `--client` nor `--display-name` is an authenticated model identity. SudoMCP does not promise isolation from malicious processes running as the same user.
 
 **Execution power**
 
@@ -189,7 +189,7 @@ This section explains grant scope, the effects of revocation and how audit data 
 - Locking the screen does **not** end access. Signing out ends elevated execution. After expiry or revocation, no new jobs are dispatched.
 - A Broker restart invalidates all pending and active grants. Unfinished jobs are marked “outcome unknown” and are **never rerun automatically**.
 - If the connection or executor is offline, click its header status or **Repair connections** in the tray menu. Try reconnecting or starting the registered executor first. Only the explicit administrator fallback opens UAC. Restarting the local broker invalidates current grants and requires confirmation in the window. See [recovery UI notes](docs/UI-RECOVERY.md).
-- The agent host's own approval rules stay independent. PwshMCP does not turn them off for you.
+- The agent host's own approval rules stay independent. SudoMCP does not turn them off for you.
 
 **Data and identity**
 
@@ -198,7 +198,7 @@ This section explains grant scope, the effects of revocation and how audit data 
 
 ## Upgrade and uninstall
 
-**Upgrade:** finish your jobs and close all PwshMCP processes in the installation directory, then rerun the desktop installer as the same user with administrator rights. The installer backs up the previous files. Because the Broker restarts, you will need to approve again.
+**Upgrade:** finish your jobs and close all SudoMCP processes in the installation directory, then rerun the desktop installer as the same user with administrator rights. The installer backs up the previous files. Because the Broker restarts, you will need to approve again.
 
 **Uninstall:** from administrator PowerShell:
 
@@ -229,7 +229,7 @@ The detailed engineering records below are currently written in **Chinese**.
 | UI | [UI behavior and checks](docs/UI-0.4.0.md) |
 | Verification | [Environment verification](docs/ENVIRONMENT-RESULT.md) · [0.4.0 acceptance record](docs/ACCEPTANCE-0.4.0.md) |
 | Identity | [Model evidence](docs/MODEL-EVIDENCE.md) · [Agent identity boundary](docs/AGENT-IDENTITY.md) |
-| Releases | [Releases](https://github.com/MindCastlePlayground/PwshMCP/releases) |
+| Releases | [Releases](https://github.com/MindCastlePlayground/SudoMCP/releases) |
 
 ## Contributing
 

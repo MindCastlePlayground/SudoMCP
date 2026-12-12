@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>WinExe</OutputType><AssemblyName>SudoMcp.Admin</AssemblyName></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../SudoMcp.Shared/SudoMcp.Shared.csproj"/></ItemGroup>
+</Project>

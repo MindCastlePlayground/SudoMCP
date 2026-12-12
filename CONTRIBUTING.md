@@ -4,7 +4,7 @@
 
 ## 中文
 
-欢迎改进 PwshMCP。请让每个 Issue 或 PR 只聚焦一件事，并说明复现条件与预期行为。
+欢迎改进 SudoMCP。请让每个 Issue 或 PR 只聚焦一件事，并说明复现条件与预期行为。
 
 ### 报告问题
 
@@ -26,8 +26,8 @@
 
 ```powershell
 powershell -NoProfile -File scripts/build.ps1 -Output artifacts/package
-dotnet artifacts/package/PwshMcp.Tray.dll --render-check artifacts/ui-check
-dotnet run --project tests/PwshMcp.Peer.Tests
+dotnet artifacts/package/SudoMcp.Tray.dll --render-check artifacts/ui-check
+dotnet run --project tests/SudoMcp.Peer.Tests
 ```
 
 UI 渲染检查使用合成数据，不连接真实 Broker。其他集成或安装检查可能启动执行器或修改测试环境，运行前请先读测试源码和 [验收记录](docs/ACCEPTANCE-0.4.0.md)。纯文档改动不需要执行管理员安装。
@@ -60,8 +60,8 @@ Please include:
 
 ```powershell
 powershell -NoProfile -File scripts/build.ps1 -Output artifacts/package
-dotnet artifacts/package/PwshMcp.Tray.dll --render-check artifacts/ui-check
-dotnet run --project tests/PwshMcp.Peer.Tests
+dotnet artifacts/package/SudoMcp.Tray.dll --render-check artifacts/ui-check
+dotnet run --project tests/SudoMcp.Peer.Tests
 ```
 
 UI render checks use synthetic data and do not connect to the real Broker. Other integration or installation checks may start workers or modify the test environment; read their source and the [acceptance record](docs/ACCEPTANCE-0.4.0.md) (Chinese) first. Documentation-only changes do not require an administrator installation.

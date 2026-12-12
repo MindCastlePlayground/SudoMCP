@@ -8,7 +8,7 @@ import uuid
 
 class Acceptance:
     ROOT = Path(__file__).resolve().parent.parent
-    HOST = ROOT / 'artifacts/app/PwshMcp.Host.exe'
+    HOST = ROOT / 'artifacts/app/SudoMcp.Host.exe'
     RECORD = ROOT / 'artifacts/desktop-acceptance.json'
     CODE = "[pscustomobject]@{pid=$PID;admin=([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)} | ConvertTo-Json -Compress"
 

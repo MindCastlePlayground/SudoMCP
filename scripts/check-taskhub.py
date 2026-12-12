@@ -30,9 +30,9 @@ class Keys:
 
 
 class Check:
-    TASK = 'daemon.pwshmcp'
+    TASK = 'daemon.sudomcp'
     RUNS = '/v1/runs'
-    TRAY = Path('C:/Program Files/PwshMCP/PwshMcp.Tray.exe')
+    TRAY = Path('C:/Program Files/SudoMCP/SudoMcp.Tray.exe')
 
     @staticmethod
     def main():

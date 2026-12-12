@@ -8,7 +8,7 @@ from pathlib import Path
 
 SAMPLE_RATE = 44_100
 BITS = 16
-ASSET_DIR = Path(__file__).resolve().parents[1] / "src" / "PwshMcp.Tray" / "Assets"
+ASSET_DIR = Path(__file__).resolve().parents[1] / "src" / "SudoMcp.Tray" / "Assets"
 
 
 def smooth_envelope(position: float, duration: float, attack: float, release: float) -> float:

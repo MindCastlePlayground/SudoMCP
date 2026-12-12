@@ -6,4 +6,4 @@ After archival, older summaries leave memory while task IDs remain queryable and
 
 A write error retains the original payload in memory and is recorded in the broker runtime log. Restoring disk access lets the next maintenance pass retry. Missing or corrupt archives produce an error when queried. Restart loads recent state summaries and retrieves archived details on demand; it does not load the entire archive.
 
-The archive lives beside `broker-state.json`: `%LOCALAPPDATA%\PwshMCP\history` for a user broker, or `%PROGRAMDATA%\PwshMCP\history` for SYSTEM. DPAPI records are readable by the Windows account that created them. Disk history is retained for task retrieval and duplicate-submission detection; it is not automatically deleted.
+The archive lives beside `broker-state.json`: `%LOCALAPPDATA%\SudoMCP\history` for a user broker, or `%PROGRAMDATA%\SudoMCP\history` for SYSTEM. DPAPI records are readable by the Windows account that created them. Disk history is retained for task retrieval and duplicate-submission detection; it is not automatically deleted.

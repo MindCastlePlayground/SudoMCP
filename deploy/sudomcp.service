@@ -1,0 +1,21 @@
+[Unit]
+Description=SudoMCP local submission and paired approval broker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -E -s -B /opt/sudomcp/broker.py
+WorkingDirectory=/opt/sudomcp
+Restart=on-failure
+RestartSec=3
+RuntimeDirectory=sudomcp
+RuntimeDirectoryMode=0755
+StateDirectory=sudomcp
+StateDirectoryMode=0700
+UMask=0077
+KillMode=control-group
+TimeoutStopSec=6
+
+[Install]
+WantedBy=multi-user.target

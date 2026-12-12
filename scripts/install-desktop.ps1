@@ -5,14 +5,14 @@ param(
 $ErrorActionPreference='Stop'
 
 class DesktopInstall {
-    static [string]$TaskPrefix='PwshMCP-Admin-'
-    static [string]$RunName='PwshMCP'
-    static [string]$ServiceName='PwshMcpBroker'
-    static [string]$HostName='PwshMcp.Host.exe'
-    static [string]$AdminName='PwshMcp.Admin.exe'
-    static [string]$TrayName='PwshMcp.Tray.exe'
-    static [string]$InstallName='PwshMCP'
-    static [string]$DataName='PwshMCP'
+    static [string]$TaskPrefix='SudoMCP-Admin-'
+    static [string]$RunName='SudoMCP'
+    static [string]$ServiceName='SudoMcpBroker'
+    static [string]$HostName='SudoMcp.Host.exe'
+    static [string]$AdminName='SudoMcp.Admin.exe'
+    static [string]$TrayName='SudoMcp.Tray.exe'
+    static [string]$InstallName='SudoMCP'
+    static [string]$DataName='SudoMCP'
 
     static [void] Check([string]$Path) {
         $item=Get-Item -LiteralPath $Path -Force
@@ -31,7 +31,7 @@ class DesktopInstall {
         if($LASTEXITCODE -ne 0){throw "Owner update failed: $Path"}
     }
     static [void] Receipt([string]$Path,[string]$Status,[string]$Detail,[string]$Sid,[string]$Task,[string]$Target) {
-        [ordered]@{version='0.5.0';outcome=$Status;detail=$Detail;userSid=$Sid;taskName=$Task;installPath=$Target;updatedAt=[DateTime]::UtcNow.ToString('o')} |
+        [ordered]@{version='0.6.0';outcome=$Status;detail=$Detail;userSid=$Sid;taskName=$Task;installPath=$Target;updatedAt=[DateTime]::UtcNow.ToString('o')} |
             ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $Path -Encoding UTF8
     }
 }
@@ -49,17 +49,17 @@ try {
     foreach($item in $files){if($item.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Source contains a reparse point: $($item.FullName)"}}
     foreach($name in @([DesktopInstall]::HostName,[DesktopInstall]::TrayName,[DesktopInstall]::AdminName)) {if(-not (Test-Path -LiteralPath (Join-Path $sourcePath $name) -PathType Leaf)){throw "Missing required source file: $name"}}
     $target=Join-Path $env:ProgramFiles ([DesktopInstall]::InstallName)
-    $data=Join-Path $env:ProgramData 'PwshMCP-Desktop'
+    $data=Join-Path $env:ProgramData 'SudoMCP-Desktop'
     $receipt=Join-Path $data 'desktop-installer-result.json'
     $taskName=[DesktopInstall]::TaskPrefix+$sid
-    $svc=Get-Service -Name ([DesktopInstall]::ServiceName) -ErrorAction SilentlyContinue
-    if($svc){throw 'PwshMcpBroker service exists; desktop task and service installations cannot coexist.'}
+    $svc=Get-Service -Name 'SudoMcpBroker*' | Where-Object Name -eq ([DesktopInstall]::ServiceName)
+    if($svc){throw 'SudoMcpBroker service exists; desktop task and service installations cannot coexist.'}
     if(Test-Path -LiteralPath $target){
         [DesktopInstall]::Check($target)
         foreach($item in @(Get-ChildItem -LiteralPath $target -Force -Recurse)){if($item.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Install directory contains a reparse point: $($item.FullName)"}}
     }
     $procs=Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($target+'\',[StringComparison]::OrdinalIgnoreCase) }
-    if($procs){throw 'Close PwshMCP processes running from the install directory, then retry.'}
+    if($procs){throw 'Close SudoMCP processes running from the install directory, then retry.'}
     if(Test-Path -LiteralPath $data){[DesktopInstall]::Check($data)}
     New-Item -ItemType Directory -Path $data -Force | Out-Null
     [DesktopInstall]::Acl($data)
