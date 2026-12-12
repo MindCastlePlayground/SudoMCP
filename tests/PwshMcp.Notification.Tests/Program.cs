@@ -19,7 +19,7 @@ internal static class Program
     static void QueueCases()
     {
         var prefs = new NoticePrefs();
-        Check(!prefs.Manual && prefs.Auto && !prefs.Sound, "notification preference defaults (sound off)");
+        Check(!prefs.Manual && prefs.Auto && prefs.Sound, "notification preference defaults");
 
         Check(Hushes.Of(false, false, true, false) == Hush.Full, "full screen holds notices even with automatic quiet off");
         Check(Hushes.Of(true, true, true, true) == Hush.Full, "full screen wins over every preference");
@@ -65,6 +65,28 @@ internal static class Program
 
     static async Task ApprovalCases()
     {
+        DateTimeOffset? end = null;
+        var pass = MakeMain([Pending("automatic")], (r, _) =>
+        {
+            end = r.ExpiresAt;
+            return Task.FromResult(Active(r.Id));
+        });
+        try
+        {
+            Check(!pass.Main.PassMode, "pass mode starts off");
+            await pass.Main.Requests.Single().Submit(true);
+            Check(end > DateTimeOffset.Now && end <= DateTimeOffset.Now.AddMinutes(1), "automatic Windows grant is bounded");
+            Check(pass.Main.Requests.Single().Accepted, "automatic approval acknowledged");
+            Check(RemoteHub.Key("a","one") != RemoteHub.Key("b","one"), "distinct hosts never share request IDs");
+            var running = new JobInfo { Id = RemoteHub.Key("a", "one"), State = JobState.Running };
+            var job = new JobVm(pass.Main, running);
+            pass.Main.Send = _ => Task.FromResult(new Response { Cancel = true });
+            await pass.Main.Act(Ops.Cancel, running.Id, job, () => "done", () => "cancel");
+            Check(!job.NoticeBad && job.Notice == RemoteText.Cancelling, "cancel pending is not a failure");
+            job.Update(new JobInfo { Id = running.Id, State = JobState.Cancelled });
+            Check(!job.NoticeBad && job.Notice == job.StateName, "wait for the host to confirm cancellation");
+        }
+        finally { pass.Monitor.Dispose(); }
         int sends = 0;
         var setup = MakeMain([Pending(Keys.First)], (r, _) =>
         {
@@ -372,6 +394,11 @@ internal static class Program
     /// <summary>Format and envelope only; nothing is played.</summary>
     static void ChimeCases()
     {
+        foreach (var (name, seconds) in new[] { ("request", .75), ("pass", .4) })
+        {
+            using var asset = typeof(Chime).Assembly.GetManifestResourceStream($"PwshMcp.Tray.Assets.{name}.wav");
+            Check(asset != null && Math.Abs((asset.Length-44)/88200.0-seconds) < .001, $"embedded {name} WAV");
+        }
         var wav = Chime.Wav();
         string Tag(int at) => System.Text.Encoding.ASCII.GetString(wav, at, 4);
         Check(Tag(0) == Keys.Riff && Tag(8) == Keys.Wave && Tag(12) == Keys.Fmt && Tag(36) == Keys.Data, "wave container");

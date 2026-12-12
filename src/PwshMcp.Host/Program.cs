@@ -18,7 +18,12 @@ internal static class Program
             {
                 case Names.Broker:await new Broker().RunAsync(stop.Token);break;
                 case Names.Worker:await new Worker().RunAsync(Value(args,Names.Grant),Value(args,Names.Client)??"agent",int.TryParse(Value(args,Names.Parent),out var parent)?parent:0,stop.Token);break;
-                case Names.Mcp:await new Mcp(Value(args,Names.Client)??"agent",Value(args,Names.DisplayName)).RunAsync(stop.Token);break;
+                case Names.Mcp:
+                    var client = Value(args, Names.Client) ?? "agent";
+                    // A shared launcher cannot safely give every connecting application the same grant.
+                    if (client == Names.IsolatedClient) client = "stdio-" + Guid.NewGuid().ToString("N");
+                    await new Mcp(client, Value(args, Names.DisplayName)).RunAsync(stop.Token);
+                    break;
                 case Names.Service:ServiceHost.Run();break;
                 case AdminNames.Mode:await new AdminHost().RunAsync(stop.Token);break;
                 case Names.Control:

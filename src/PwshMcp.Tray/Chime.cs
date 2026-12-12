@@ -46,9 +46,11 @@ public static class Chime
     }
 
     /// <summary>Plays once on a worker so the UI never waits. Stream and player live until the sound ends; a failure faults the task.</summary>
-    public static Task Play() => Task.Run(() =>
+    public static Task Play(bool pass = false) => Task.Run(() =>
     {
-        using var ms = new MemoryStream(Wav(), false);
+        var file = pass ? "pass.wav" : "request.wav";
+        using var ms = typeof(Chime).Assembly.GetManifestResourceStream($"PwshMcp.Tray.Assets.{file}")
+            ?? throw new FileNotFoundException(file);
         using var player = new SoundPlayer(ms);
         player.PlaySync();
     });

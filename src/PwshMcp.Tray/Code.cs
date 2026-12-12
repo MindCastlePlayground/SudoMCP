@@ -137,6 +137,8 @@ public static class Lex
 /// </summary>
 public sealed class CodeView : Border
 {
+    public static readonly DependencyProperty ArgvProperty = DependencyProperty.Register(nameof(Argv), typeof(bool), typeof(CodeView), new(false, (d, _) => ((CodeView)d).Build()));
+    public bool Argv { get => (bool)GetValue(ArgvProperty); set => SetValue(ArgvProperty, value); }
     public static readonly DependencyProperty CodeProperty = DependencyProperty.Register(nameof(Code), typeof(string), typeof(CodeView), new(string.Empty, (d, _) => ((CodeView)d).Build()));
     public static readonly DependencyProperty MaxBodyProperty = DependencyProperty.Register(nameof(MaxBody), typeof(double), typeof(CodeView), new(320.0, (d, e) => ((CodeView)d).box.MaxHeight = (double)e.NewValue));
     public string Code { get => (string)GetValue(CodeProperty); set => SetValue(CodeProperty, value); }
@@ -204,10 +206,11 @@ public sealed class CodeView : Border
         var code = Code ?? "";
         var lines = Lex.Lines(code);
         var plain = code.Length > Lex.Limit;
-        meta.Text = $"{Copy.Code.Kind}  ·  {(lines.Length == 1 ? Copy.Code.OneLine : string.Format(Copy.Code.Lines, lines.Length))}" + (plain ? $"  ·  {Copy.Code.Plain}" : "");
+        System.Windows.Automation.AutomationProperties.SetName(box, Argv ? "Linux argv" : Copy.Code.Name);
+        meta.Text = Argv ? "Linux · argv" : $"{Copy.Code.Kind}  ·  {(lines.Length == 1 ? Copy.Code.OneLine : string.Format(Copy.Code.Lines, lines.Length))}" + (plain ? $"  ·  {Copy.Code.Plain}" : "");
         copy.Content = Copy.Code.CopyAll;
         doc.Blocks.Clear();
-        var kinds = plain ? new Syn[code.Length] : Lex.Kinds(code);
+        var kinds = plain || Argv ? new Syn[code.Length] : Lex.Kinds(code);
         int at = 0;
         foreach (var line in lines)
         {

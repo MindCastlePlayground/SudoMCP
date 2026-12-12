@@ -8,8 +8,8 @@ public sealed class NoticePrefs
 {
     public bool Manual { get; set; }
     public bool Auto { get; set; } = true;
-    /// <summary>Chime on a new request. Off unless the user turns it on.</summary>
-    public bool Sound { get; set; }
+    /// <summary>Chime on a new request. An explicit mute is preserved across upgrades.</summary>
+    public bool Sound { get; set; } = true;
 
     public static NoticePrefs Load()
     {
@@ -18,7 +18,7 @@ public sealed class NoticePrefs
             using var key = Registry.CurrentUser.OpenSubKey(Names.PrefsKey);
             return new() { Manual = key?.GetValue(Names.QuietValue) is int m && m != 0,
                 Auto = key?.GetValue(Names.AutoQuietValue) is not int a || a != 0,
-                Sound = key?.GetValue(Names.SoundValue) is int c && c != 0 };
+                Sound = key?.GetValue(Names.SoundValue) is not int c || c != 0 };
         }
         catch { return new(); }
     }

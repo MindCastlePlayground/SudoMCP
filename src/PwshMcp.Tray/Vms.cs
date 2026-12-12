@@ -67,7 +67,8 @@ public sealed record Fact(string Label, string Value);
 public sealed class CmdVm
 {
     readonly RunSpec run;
-    public CmdVm(JobInfo j) : this(j.Run) { }
+    public CmdVm(JobInfo j) : this(j.Run) { Argv = RemoteHub.Remote(j.Id); }
+    public bool Argv { get; }
     public CmdVm(RunSpec run) { this.run = run; }
     public string Code => run.Code;
     public string Cwd => run.Cwd;
@@ -101,10 +102,10 @@ public sealed class GrantVm : Bindable
     public GrantVm(MainVm main, AccessInfo a)
     {
         this.main = main; info = a; Id = a.Id;
-        Approve = new Relay(Submit, () => IsPending && main.Ready && !sending);
-        Restart = new Relay(Resume, () => IsActive && !WorkerOn && main.Ready && !sending);
+        Approve = new Relay(Submit, () => CanApprove);
+        Restart = new Relay(Resume, () => !Remote && IsActive && !WorkerOn && main.Ready && !sending);
         Deny = new Confirm(() => Copy.Detail.Deny, () => Copy.Detail.ConfirmDeny, () => main.Act(Ops.Deny, Id, this, () => Copy.Detail.Denied, () => Copy.Verb.Deny), () => IsPending);
-        Revoke = new Confirm(() => Copy.Detail.Revoke, () => Copy.Detail.ConfirmRevoke, () => main.Act(Ops.Revoke, Id, this, () => Copy.Detail.Revoked, () => Copy.Verb.Revoke), () => IsActive);
+        Revoke = new Confirm(() => Copy.Detail.Revoke, () => Copy.Detail.ConfirmRevoke, () => main.Act(Ops.Revoke, Id, this, () => Copy.Detail.Revoked, () => Copy.Verb.Revoke), () => IsActive && main.Remotes.Available(Id));
     }
 
     public string Id { get; }
@@ -116,10 +117,22 @@ public sealed class GrantVm : Bindable
     public Confirm Revoke { get; }
 
     /// <summary>Readable client name (display only). The authorization key is <see cref="Key"/>.</summary>
-    public string Client => Fmt.Who(info.ClientName, info.Client);
+    public bool Remote => RemoteHub.Remote(Id);
+    public string Origin => Remote ? info.ClientName : RemoteText.Local;
+    public string Client => Remote ? $"{Origin} · {info.User.Split(' ')[0]} → root" : Fmt.Who(info.ClientName, info.Client);
+    public string TaskNote => Remote ? RemoteText.Root : Copy.Detail.TaskNote;
+    public string ScopeNote => Remote ? RemoteText.Scope : Copy.Who.ScopeNote;
+    public string NoticeScope => Remote ? RemoteText.Root : Copy.Notify.Scope;
+    public string FirstLife => Remote ? RemoteText.Once : Copy.Notify.SignOut;
+    public string FirstOption => Remote ? RemoteText.Once : Copy.Inline.SignOut;
+    public bool Local => !Remote;
+    public bool ShowWindowsScope => Local && !GateBad;
+    public bool Available => Remote ? main.Remotes.Available(Id) : main.Ready;
     public string Key => Fmt.Key(info.Client);
     /// <summary>What the grant is bound to. Always shown in full next to approve/revoke so styling never hides the permission scope.</summary>
-    public IReadOnlyList<Fact> Scope => [new(Copy.Who.Key, Key), new(Copy.Detail.User, User), new(Copy.Detail.Session, Session)];
+    public IReadOnlyList<Fact> Scope => Remote
+        ? [new(RemoteText.Host, Origin), new(RemoteText.Actor, User), new(RemoteText.Target, "root")]
+        : [new(Copy.Who.Key, Key), new(Copy.Detail.User, User), new(Copy.Detail.Session, Session)];
     public IReadOnlyList<Fact> Diag => [new(IsPending ? Copy.Diag.RequestId : Copy.Diag.GrantId, Id), new(Copy.Diag.Key, Key), new(Copy.Diag.Sid, info.Sid), new(Copy.Diag.SessionId, Session)];
     public string Reason => string.IsNullOrWhiteSpace(info.Label) ? Copy.Detail.NoReason : info.Label;
     public string ReasonLine => string.IsNullOrWhiteSpace(info.Label) ? Copy.Detail.NoReason : info.Label.ReplaceLineEndings(" ");
@@ -130,7 +143,7 @@ public sealed class GrantVm : Bindable
     public string User => info.User;
     public string Session => info.SessionId.ToString();
     public string Submitted => Fmt.Stamp(info.CreatedAt);
-    public string RequestEnds => Fmt.Full(info.CreatedAt + Timing.RequestLife);
+    public string RequestEnds => Fmt.Full(Remote && info.ExpiresAt.HasValue ? info.ExpiresAt.Value : info.CreatedAt + Timing.RequestLife);
     public string Age => Fmt.Ago(info.CreatedAt);
     public string StateName => Fmt.Name(info);
     public Tone Tone => Fmt.Tone(info.State);
@@ -142,8 +155,8 @@ public sealed class GrantVm : Bindable
     public string Spoken => string.Format(Copy.Tabs.GrantRow, TaskLine, StateName, Client, RowSub);
     public string Ends => info.ExpiresAt is { } e ? $"{Fmt.Full(e)} · {(IsEnded ? StateName : Fmt.Left(e))}" : Copy.Detail.SignOut;
     public string RowSub => IsActive ? (info.ExpiresAt is { } e ? Fmt.Left(e) : Copy.Detail.SignOut) : IsPending ? ReasonLine : Fmt.Clock(info.ExpiresAt ?? info.CreatedAt);
-    public bool WorkerOn => info.HeartbeatAt is { } h && DateTimeOffset.UtcNow - h <= Timing.Heartbeat;
-    public string Worker => WorkerOn ? string.Format(Copy.Detail.WorkerOn, Fmt.ClockSec(info.HeartbeatAt!.Value)) : Copy.Detail.WorkerOff;
+    public bool WorkerOn => Remote ? Available : info.HeartbeatAt is { } h && DateTimeOffset.UtcNow - h <= Timing.Heartbeat;
+    public string Worker => Remote ? (Available ? Copy.Conn.Online : RemoteText.Offline) : WorkerOn ? string.Format(Copy.Detail.WorkerOn, Fmt.ClockSec(info.HeartbeatAt!.Value)) : Copy.Detail.WorkerOff;
     public string WaitingHead => string.Format(LinkedExact ? Copy.Detail.Waiting : Copy.Detail.WaitingClient, Waiting.Count);
     public bool LinkedExact { get; private set; } = true;
     public DateTimeOffset Start => info.CreatedAt;
@@ -166,44 +179,52 @@ public sealed class GrantVm : Bindable
     public Life Life => life;
     public DateTimeOffset? Until => Lives.End(life);
     public double LifeSpan => Lives.Span(life);
-    public string LifeText => Until is { } e ? string.Format(Copy.Inline.Until, Fmt.Full(e)) : Copy.Inline.UntilSignOut;
-    public string LifeNote => Until is { } e ? Fmt.Left(e) : Copy.Inline.SignOutNote;
+    public string LifeText => Remote && IsSignOut ? RemoteText.Once : Until is { } e ? string.Format(Copy.Inline.Until, Fmt.Full(e)) : Copy.Inline.UntilSignOut;
+    public string LifeNote => Remote && IsSignOut ? RemoteText.OnceNote : Until is { } e ? Fmt.Left(e) : Copy.Inline.SignOutNote;
     /// <summary>Outcome first; otherwise a pending request says why it can't be approved, or (ShowPick) echoes the chosen lifetime beside Approve.</summary>
-    public string Footer => string.IsNullOrEmpty(notice) && IsPending && main.GateBad ? Copy.Gate.Head : notice;
-    public bool ShowPick => string.IsNullOrEmpty(notice) && IsPending && !main.GateBad;
+    public string Footer => string.IsNullOrEmpty(notice) && IsPending && GateBad ? Copy.Gate.Head : notice;
+    public bool ShowPick => string.IsNullOrEmpty(notice) && IsPending && !GateBad;
     public string Picked => string.Format(Copy.Inline.Picked, LifeText);
     /// <summary>Deadline each lifetime would mean if chosen now; the popup shows them beside the choices.</summary>
-    public string SignOutEnd => Copy.Inline.AtSignOut;
+    public string SignOutEnd => Remote ? RemoteText.OnceNote : Copy.Inline.AtSignOut;
     public string HourEnd => Preview(Life.OneHour);
     public string FourEnd => Preview(Life.FourHours);
     public string TodayEnd => Preview(Life.Today);
     static string Preview(Life l) => Lives.End(l) is { } e ? string.Format(Copy.Inline.Until, Fmt.Full(e)) : Copy.Inline.AtSignOut;
-    public string Applies => string.Format(Copy.Inline.Applies, Client);
+    public string Applies => Remote ? RemoteText.Scope : string.Format(Copy.Inline.Applies, Client);
     public bool Accepted { get; private set; }
-    public bool CanApprove => IsPending && main.Ready && !sending && !Accepted;
-    public string Allows => string.Format(Copy.Inline.Allows, Client);
-    public bool GateBad => main.GateBad;
+    public bool CanApprove => IsPending && Available && !sending && !Accepted;
+    public string Allows => Remote ? RemoteText.Root : string.Format(Copy.Inline.Allows, Client);
+    public bool GateBad => !Remote && main.GateBad;
     public string GateBody => main.GateBody;
     public string GateAt => main.GateAt;
     public ICommand Recheck => main.Recheck;
     public bool Sending { get => sending; private set { if (Set(ref sending, value)) { Raise(nameof(CanPick)); Raise(nameof(CanApprove)); Raise(nameof(ApproveText)); Raise(nameof(RestartText)); CommandManager.InvalidateRequerySuggested(); } } }
-    public bool CanPick => !sending && main.Ready;
+    public bool CanPick => !sending && Available;
     public string ApproveText => sending ? Copy.Inline.Sending : Copy.Detail.Approve;
     public string RestartText => sending ? Copy.Inline.Resuming : Copy.Detail.RestartWorker;
 
     /// <summary>One click, one exchange. Success only when the executor returns the grant as Active; anything else leaves the request waiting.</summary>
-    public async Task Submit()
+    public Task Submit() => Submit(false);
+    internal async Task Submit(bool automatic)
     {
         if (!CanApprove) return;
         Sending = true; Say("", false);
         try
         {
-            var r = await main.Admin(AdminOp.Approve, Id, Until);
+            if (Remote)
+            {
+                await main.Remotes.Approve(info, automatic ? null : Until, automatic);
+                Accepted = true;
+                if (!automatic && Until.HasValue) main.Approved(Id);
+                return;
+            }
+            var r = await main.Admin(AdminOp.Approve, Id, automatic ? DateTimeOffset.Now.AddMinutes(1) : Until);
             if (!r.Ok) Say(string.Format(Copy.Inline.Failed, Fmt.Err(r)), true);
             else if (r.Grant?.State != AccessState.Active) Say(string.Format(Copy.Inline.NotActive, r.Grant is { } g ? Fmt.Name(g.State) : Copy.Err.NoResponse), true);
-            else { Accepted = true; main.Approved(Id); }
+            else { Accepted = true; if (!automatic) main.Approved(Id); }
         }
-        catch (Exception e) { Say(string.Format(Copy.Inline.Failed, e is UnauthorizedAccessException ? Copy.Gate.Untrusted : Fmt.Err(e)), true); }
+        catch (Exception e) { Say(Remote ? $"{RemoteText.Check} · {e.Message}" : string.Format(Copy.Inline.Failed, e is UnauthorizedAccessException ? Copy.Gate.Untrusted : Fmt.Err(e)), true); }
         finally { Sending = false; }
     }
 
@@ -249,7 +270,7 @@ public sealed class JobVm : Bindable
     {
         this.main = main; job = j; Id = j.Id; Cmd = new CmdVm(j);
         Toggle = new Relay(() => { _ = Flip(); }, () => job.Result is not null);
-        Cancel = new Confirm(() => Copy.Detail.Cancel, () => Copy.Detail.ConfirmCancel, () => main.Act(Ops.Cancel, Id, this, () => Copy.Detail.Cancelled, () => Copy.Verb.Cancel), () => Fmt.Live(job.State));
+        Cancel = new Confirm(() => Copy.Detail.Cancel, () => Copy.Detail.ConfirmCancel, () => main.Act(Ops.Cancel, Id, this, () => Copy.Detail.Cancelled, () => Copy.Verb.Cancel), () => Fmt.Live(job.State) && main.Remotes.Available(Id));
     }
     public string Id { get; }
     public CmdVm Cmd { get; private set; }
@@ -276,8 +297,8 @@ public sealed class JobVm : Bindable
     public string Submitted => Fmt.Stamp(job.CreatedAt);
     public string StateName => Fmt.Name(job.State);
     public Tone Tone => Fmt.Tone(job.State);
-    public string Privilege => job.Run.Privilege == Shared.Privilege.Elevated ? Copy.State.Elevated : Copy.State.Normal;
-    public bool CanCancel => Fmt.Live(job.State);
+    public string Privilege => RemoteHub.Remote(Id) && job.Run.Privilege == Shared.Privilege.Elevated ? "root" : job.Run.Privilege == Shared.Privilege.Elevated ? Copy.State.Elevated : Copy.State.Normal;
+    public bool CanCancel => Fmt.Live(job.State) && main.Remotes.Available(Id);
     public bool HasResult => job.Result is not null;
     public string Engine => job.Result?.Engine ?? "";
     public string Identity => job.Result?.Identity ?? "";
@@ -356,8 +377,20 @@ public sealed class JobVm : Bindable
         Raise(string.Empty);
     }
 
+    bool cancelling;
+    public void WaitForExit()
+    {
+        cancelling = Fmt.Live(job.State);
+        Say(cancelling ? RemoteText.Cancelling : Fmt.Name(job.State), false);
+    }
+
     public void Update(JobInfo j)
     {
+        if (cancelling && !Fmt.Live(j.State))
+        {
+            cancelling = false;
+            Say(Fmt.Name(j.State), false);
+        }
         var codeChanged = j.Run.Code != job.Run.Code || j.Run.Description != job.Run.Description;
         job = j;
         if (codeChanged && full is null) Cmd = new CmdVm(j);
@@ -518,7 +551,15 @@ public sealed class MainVm : Bindable
     GrantVm? selReq, selAcc; JobVm? selTask;
 
     /// <summary>Every broker call from the window (command, output, deny/revoke/cancel). The offline tests swap it for a fake.</summary>
-    internal Func<Request, Task<Response>> Send = r => Launch.Send(r);
+    internal RemoteHub Remotes { get; } = new();
+    internal Func<Request, Task<Response>> Send;
+    bool passMode;
+    public bool PassMode { get => passMode; set => Set(ref passMode, value); }
+    public string Hosts => string.Join("   ·   ", new[] { RemoteText.Local }.Concat(Remotes.Peers.Select(p =>
+        $"{p.Pair.Name}  {(p.State.Online ? Copy.Conn.Online : RemoteText.Offline)}")).Concat(
+            Remotes.ConfigError is null ? Array.Empty<string>() : [RemoteText.ConfigError]));
+    public string HostDetails => string.Join("\n", Remotes.Peers.Select(p =>
+        $"{p.Pair.Name}  {p.Pair.Host}:{p.Pair.Port}  {p.State.At:HH:mm:ss}  {p.State.Error}").Append(Remotes.ConfigError));
 
     /// <summary>
     /// Lean while no main window exists: only what the tray shows (pending requests, active access, live tasks) is kept as view models.
@@ -555,8 +596,9 @@ public sealed class MainVm : Bindable
 
     public MainVm(Monitor monitor, Coord coord)
     {
+        Send = r => RemoteHub.Remote(r.Id) ? Remotes.Send(r) : Launch.Send(r);
         this.monitor = monitor; this.coord = coord; status = monitor.Current; gate = coord.Current;
-        RevokeAll = new Confirm(() => Copy.Header.RevokeAll, () => Copy.Header.ConfirmAll, RevokeEvery, () => Online && ActiveCount > 0);
+        RevokeAll = new Confirm(() => Copy.Header.RevokeAll, () => Copy.Header.ConfirmAll, RevokeEvery, () => ActiveCount > 0);
         Retry = new Relay(monitor.Retry, () => !Online);
         Recheck = new Relay(coord.Retry, () => !Ready);
         Fix = new FixVm(this, r => monitor.RecoverAsync(r), e => Recovery.ExecutorAsync(e), () => monitor.Owns, coord.Retry);
@@ -599,7 +641,7 @@ public sealed class MainVm : Bindable
         else if (GateBad) selReq?.Touch();
     }
 
-    /// <summary>Approve/Resume through the admin executor. Only reachable from a button click; never opens a Windows prompt.</summary>
+    /// <summary>Local approvals always use the installed admin executor.</summary>
     public async Task<AdminResponse> Admin(AdminOp op, string id, DateTimeOffset? end)
     {
         try { return await coord.Send(op, id, end); }
@@ -670,8 +712,9 @@ public sealed class MainVm : Bindable
     public void Apply(Status s)
     {
         status = s;
-        if (s.Snap is { } snap)
+        if (s.Snap is not null || Remotes.Peers.Any())
         {
+            var snap = Remotes.Merge(s.Snap);
             var jobs = snap.Jobs;
             Sync(Requests, snap.Grants.Where(g => g.State == AccessState.Pending).OrderByDescending(g => g.CreatedAt), g => g.Id, g => new GrantVm(this, g), (vm, g) => vm.Update(g, jobs));
             Sync(Access, snap.Grants.Where(g => Lean ? g.State == AccessState.Active : g.State != AccessState.Pending).OrderBy(g => g.State == AccessState.Active ? 0 : 1).ThenByDescending(g => g.ExpiresAt ?? g.CreatedAt),
@@ -722,8 +765,10 @@ public sealed class MainVm : Bindable
         void Say(string t, bool e) { if (target is GrantVm g) g.Say(t, e); else if (target is JobVm j) j.Say(t, e); }
         try
         {
-            var r = await Send(new Request { Op = op, Id = id });
-            Say(r.Ok ? ok() : string.Format(Copy.Detail.ActionFailed, verb(), Fmt.Err(r)), !r.Ok);
+            var r = await Send(new Request { Op = op, Id = id, Label = target is GrantVm grant && grant.Remote ? grant.Info.Sid : "" });
+            if (r.Ok && r.Cancel && op == Ops.Cancel && RemoteHub.Remote(id) && target is JobVm task)
+                task.WaitForExit();
+            else Say(r.Ok ? ok() : string.Format(Copy.Detail.ActionFailed, verb(), Fmt.Err(r)), !r.Ok);
         }
         catch (Exception e) { Say(string.Format(Copy.Detail.ActionFailed, verb(), Fmt.Err(e)), true); }
         monitor.Retry();
@@ -767,6 +812,7 @@ public sealed class MainVm : Bindable
 
     async Task RevokeEvery()
     {
+        PassMode = false;
         var (_, error) = await RevokeActive();
         faulted = false;
         Notice = error is null ? "" : string.Format(Copy.Detail.ActionFailed, Copy.Tray.RevokeAll, error);

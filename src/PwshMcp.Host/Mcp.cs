@@ -11,7 +11,7 @@ internal static class McpNames
     public const string Description="description",TaskName="taskName",ClientInfo="clientInfo",Title="title";
     public const string ClientNameGuide="Task id is only for later machine references. Do not present it as a user-facing title.";
     public const string RunGuide="Provide taskName as the human-readable task title. The returned task id is only for later machine references, not a user-facing title.";
-    public const string AuditGuide="Every run, session_reset and session_close must include a concise human-readable description of the action and purpose. Supply taskName when first requesting administrator access (including the first elevated run). Do not put credentials or secrets in audit descriptions or task names. These fields are retained in audit metadata. Task names do not narrow client-wide authorization.";
+    public const string AuditGuide="Every run, session_reset and session_close must include a concise human-readable description of the action and purpose. Supply taskName when first requesting administrator access (including the first elevated run). Do not put credentials or secrets in audit descriptions or task names. These fields are retained in audit metadata. Task names do not narrow client-wide authorization. This tool runs on local Windows. For Linux sudo, use the SudoMCP server on that host.";
     public const string JsonRpc="jsonrpc",Id="id",Method="method",Params="params",Name="name",Arguments="arguments",Code="code",Cwd="cwd",Privilege="privilege",Environment="env",Session="session",Timeout="timeoutSeconds",RequestId="requestId",Cursor="cursor",Reason="reason",Profile="profile";
     public const string Initialize="initialize",List="tools/list",Call="tools/call",Ping="ping";
     public const string Run="run",Status="status",Output="output",Cancel="cancel",Grants="grants",RequestAccess="request_access",SessionReset="session_reset",SessionClose="session_close",ContextSet="context_set",ContextClear="context_clear",EnvInfo="env_info";
@@ -67,7 +67,7 @@ internal sealed class Mcp
             var name=ReadName(info?[McpNames.Name]);
             displayName=ClientNameRules.IsValid(title)?title!.Trim():ClientNameRules.IsValid(name)?name!.Trim():Protocol.Product;
         }
-        return new{protocolVersion="2025-06-18",capabilities=new{tools=new{listChanged=false}},serverInfo=new{name=Protocol.Product,version=Protocol.Version},instructions=McpNames.AuditGuide};
+        return new{protocolVersion="2025-06-18",capabilities=new{tools=new{listChanged=false}},serverInfo=new{name=Protocol.Product,version=typeof(Mcp).Assembly.GetName().Version!.ToString(3)},instructions=McpNames.AuditGuide};
     }
     private static string? ReadName(JsonNode? node)
     {

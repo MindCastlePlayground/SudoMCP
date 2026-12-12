@@ -23,6 +23,9 @@ public sealed class TrayHost : IDisposable
     readonly Forms.ToolStripMenuItem approve = new(), approveAll = new(), duration = new(), quiet = new(), manual = new(), automatic = new();
     readonly Forms.ToolStripMenuItem sound = new(), soundOn = new(), soundTry = new();
     readonly System.Drawing.Font bold;
+    readonly Forms.ToolStripMenuItem pass = new(), tryPass = new(), hosts = new();
+    readonly HashSet<string> autoGrants = [], attempted = [];
+    PassWindow? toast;
     NoticeWindow? popup;
     string? popupId;
     Hush hush;
@@ -60,10 +63,13 @@ public sealed class TrayHost : IDisposable
         soundOn.Click += (_, _) => { prefs.Sound = soundOn.Checked; Save(); };
         // Plays only on this click. It changes no setting and no access.
         soundTry.Click += (_, _) => Ring(true);
-        sound.DropDownItems.AddRange([soundOn, soundTry]);
+        tryPass.Click += (_, _) => Ring(true, true);
+        pass.Click += (_, _) => vm.PassMode = !vm.PassMode;
+        vm.PropertyChanged += ModeChanged;
+        sound.DropDownItems.AddRange([soundOn, soundTry, tryPass]);
         menu.Opening += (_, _) => Menu();
         approveAll.Click += async (_, _) => { if (approveAll.Tag is string[] ids) await Approve(ids, quickLife); };
-        menu.Items.AddRange([status, new Forms.ToolStripSeparator(), open, review, approve, approveAll, duration, quiet, sound, repair, new Forms.ToolStripSeparator(), revoke, lang, new Forms.ToolStripSeparator(), exit]);
+        menu.Items.AddRange([status, new Forms.ToolStripSeparator(), open, hosts, review, approve, approveAll, duration, pass, quiet, sound, repair, new Forms.ToolStripSeparator(), revoke, lang, new Forms.ToolStripSeparator(), exit]);
         icon.ContextMenuStrip = menu;
         icon.Text = Copy.Tray.Offline;
         icon.DoubleClick += (_, _) => show(null);
@@ -115,16 +121,68 @@ public sealed class TrayHost : IDisposable
             foreach (var i in stale) i.Dispose();
         }
         // Full screen holds notices back silently; only a chosen or Windows quiet mode is named.
-        icon.Text = Clip(Tip(glyph, pending) + (hush is Hush.Manual or Hush.Auto ? " · " + Copy.Notify.Quiet : ""));
+        icon.Text = Clip((vm.PassMode ? RemoteText.Pass + " · " : "") + Tip(glyph, pending) + (hush is Hush.Manual or Hush.Auto ? " · " + Copy.Notify.Quiet : ""));
         status.Text = s.Conn == Conn.Online ? vm.ConnDetail : $"{vm.ConnTitle} · {s.Detail}";
         review.Text = string.Format(Copy.Tray.Review, vm.PendingCount);
         review.Visible = pending;
-        revoke.Enabled = s.Conn == Conn.Online && vm.ActiveCount > 0;
+        revoke.Enabled = vm.ActiveCount > 0;
         zh.Checked = L.Current == Lang.Zh; en.Checked = L.Current == Lang.En;
         Notify();
     }
 
     string[] Pending() => vm.Requests.Where(g => g.IsPending && !g.Accepted).Select(g => g.Id).ToArray();
+
+    void ModeChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName != nameof(MainVm.PassMode)) return;
+        attempted.Clear();
+        if (!vm.PassMode) { toast?.Close(); _ = EndAutomatic(); }
+        Render();
+    }
+
+    internal Task StopPassing()
+    {
+        vm.PropertyChanged -= ModeChanged;
+        vm.PassMode = false;
+        return EndAutomatic();
+    }
+
+    async Task EndAutomatic()
+    {
+        foreach (var id in autoGrants.ToArray())
+        {
+            try
+            {
+                var reply = await vm.Send(new Request { Op = Ops.Revoke, Id = id });
+                if (!reply.Ok) throw new InvalidOperationException(Fmt.Err(reply));
+                autoGrants.Remove(id);
+            }
+            catch (Exception ex) { vm.Fault(ex); }
+        }
+    }
+
+    async Task Allow(GrantVm grant)
+    {
+        await grant.Submit(true);
+        if (!grant.Accepted)
+        {
+            if (!disposed && !Muted && grant.Notice.Length > 0) Balloon(grant.Notice, true);
+            return;
+        }
+        if (!grant.Remote)
+        {
+            autoGrants.Add(grant.Id);
+            if (!vm.PassMode || disposed) await EndAutomatic();
+        }
+        var (full, quietNow) = QuietProbe.Read();
+        if (disposed || Hushes.Of(prefs.Manual, prefs.Auto, full, quietNow) != Hush.None || !vm.PassMode) return;
+        toast?.Close();
+        var window = new PassWindow(grant);
+        toast = window;
+        window.Closed += (_, _) => { if (toast == window) toast = null; };
+        window.Show();
+        if (prefs.Sound) Ring(false, true);
+    }
 
     void SetQuiet(bool manual, bool auto)
     {
@@ -145,18 +203,33 @@ public sealed class TrayHost : IDisposable
         var ids = Pending();
         Clear(approve); Clear(duration);
         approve.Text = Copy.Notify.Select;
-        approve.Enabled = vm.Ready && ids.Length > 0 && !approving;
+        pass.Text = RemoteText.Pass;
+        pass.ToolTipText = RemoteText.PassHint;
+        pass.Checked = vm.PassMode;
+        Clear(hosts);
+        hosts.Text = RemoteText.Host;
+        hosts.DropDownItems.Add($"{RemoteText.Local} · {vm.ConnTitle}");
+        foreach (var peer in vm.Remotes.Peers)
+        {
+            var state = peer.State;
+            var label = $"{peer.Pair.Name} · {(state.Online ? Copy.Conn.Online : RemoteText.Offline)}  {state.At:HH:mm:ss}";
+            hosts.DropDownItems.Add(new Forms.ToolStripMenuItem(label) { ToolTipText = state.Error });
+        }
+        if (vm.Remotes.ConfigError is { } error) hosts.DropDownItems.Add(error);
+        approve.Enabled = ids.Length > 0 && !approving;
         foreach (var id in ids)
         {
             var g = vm.Requests.First(r => r.Id == id);
             var item = new Forms.ToolStripMenuItem(Clip($"{g.TaskLine} · {g.Client}").Replace("&", "&&"));
             item.ToolTipText = $"{g.TaskName}\n{g.Client}\n{g.Key}\n{g.User} · {g.Session}";
-            item.Click += async (_, _) => await Approve([id], quickLife);
+            item.Enabled = g.CanApprove;
+            item.Click += async (_, _) => await Approve([id], g.Remote ? Life.SignOut : quickLife);
             approve.DropDownItems.Add(item);
         }
-        approveAll.Text = string.Format(Copy.Notify.All, ids.Length);
-        approveAll.Enabled = approve.Enabled;
-        approveAll.Tag = ids;
+        var local = ids.Where(id => !RemoteHub.Remote(id)).ToArray();
+        approveAll.Text = $"{RemoteText.Local} · {string.Format(Copy.Notify.All, local.Length)}";
+        approveAll.Enabled = approve.Enabled && vm.Ready && local.Length > 0;
+        approveAll.Tag = local;
         // Handler is registered once, not on every opening.
         duration.Text = $"{Copy.Notify.Duration} · {NoticeWindow.Label(quickLife)}";
         foreach (var life in Lives.All)
@@ -170,7 +243,8 @@ public sealed class TrayHost : IDisposable
         automatic.Text = Copy.Notify.Auto; automatic.Checked = prefs.Auto;
         sound.Text = Copy.Notify.Sound;
         soundOn.Text = Copy.Notify.SoundOn; soundOn.Checked = prefs.Sound;
-        soundTry.Text = Copy.Notify.SoundTry;
+        soundTry.Text = RemoteText.TryRequest;
+        tryPass.Text = RemoteText.TryPass;
     }
 
     static void Clear(Forms.ToolStripMenuItem item)
@@ -180,7 +254,7 @@ public sealed class TrayHost : IDisposable
 
     async Task Approve(string[] ids, Life life)
     {
-        if (approving || !vm.Ready) return;
+        if (approving) return;
         approving = true;
         try
         {
@@ -193,9 +267,20 @@ public sealed class TrayHost : IDisposable
     void Notify()
     {
         var ids = Pending();
-        var next = notices.Next(ids, Muted || !vm.Online);
+        if (Muted) toast?.Close();
+        attempted.IntersectWith(ids);
+        autoGrants.RemoveWhere(id => !vm.Access.Any(g => g.Id == id && g.IsActive) && !vm.Requests.Any(g => g.Id == id));
+        if (vm.PassMode)
+        {
+            ClosePopup();
+            foreach (var g in vm.Requests.Where(g => g.CanApprove).ToArray())
+                if (attempted.Add(g.Id)) _ = Allow(g);
+            return;
+        }
+        ids = ids.Where(id => vm.Online || RemoteHub.Remote(id)).ToArray();
+        var next = notices.Next(ids, Muted);
         // Entering full screen or quiet time takes an open notice down; its request comes back when it ends.
-        if (popup is not null && (Muted || !vm.Online || !ids.Contains(popupId)))
+        if (popup is not null && (Muted || !ids.Contains(popupId)))
         {
             if (popupId is not null && ids.Contains(popupId)) notices.Defer(popupId);
             ClosePopup();
@@ -204,7 +289,7 @@ public sealed class TrayHost : IDisposable
         if (popup is not null) { popup.Refresh(ids.Length); return; }
         if (next is null) return;
         var grant = vm.Requests.First(g => g.Id == next);
-        grant.Pick(quickLife);
+        grant.Pick(grant.Remote ? Life.SignOut : quickLife);
         notices.Seen(next);
         popupId = next;
         // Only a newly presented notice builds windows: a dismissed or already shown id never reaches here again.
@@ -221,9 +306,9 @@ public sealed class TrayHost : IDisposable
     }
 
     /// <summary>A failed sample says so in a balloon; a failed request chime lands in the window's error line instead of interrupting again.</summary>
-    async void Ring(bool sample)
+    async void Ring(bool sample, bool pass = false)
     {
-        try { await Chime.Play(); }
+        try { await Chime.Play(pass); }
         catch (Exception e)
         {
             TrayLog.Write(DiagStage.SoundFault, $"sample={sample}", e);
@@ -265,6 +350,7 @@ public sealed class TrayHost : IDisposable
 
     async Task RevokeAll()
     {
+        vm.PassMode = false;
         var (ok, error) = await vm.RevokeActive();
         var text = error is null ? string.Format(Copy.Tray.RevokedAll, ok) : $"{Copy.Tray.RevokeFailed}: {error}";
         Balloon(text, error is not null);
@@ -280,6 +366,8 @@ public sealed class TrayHost : IDisposable
     public void Dispose()
     {
         disposed = true;
+        vm.PropertyChanged -= ModeChanged;
+        toast?.Close();
         ClosePopup();
         icon.Visible = false;
         icon.Dispose(); menu.Dispose(); sink.Dispose(); bold.Dispose();

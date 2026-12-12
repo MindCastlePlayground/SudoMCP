@@ -28,14 +28,16 @@
             <TextBlock Style="{StaticResource {x:Static t:K.Title}}" Text="{Binding Head}"/>
             <TextBlock Style="{StaticResource {x:Static t:K.Label}}" Margin="0,16,0,3" Text="{x:Static t:Copy+Detail.TaskName}"/>
             <TextBlock Style="{StaticResource {x:Static t:K.Task}}" Text="{Binding TaskName}" AutomationProperties.Name="{Binding TaskName}"/>
-            <TextBlock Style="{StaticResource {x:Static t:K.Label}}" Margin="0,4,0,0" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" Text="{x:Static t:Copy+Detail.TaskNote}"/>
+            <TextBlock Style="{StaticResource {x:Static t:K.Label}}" Margin="0,4,0,0" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" Text="{Binding TaskNote}"/>
 
             <!-- Request -->
             <StackPanel Visibility="{Binding IsPending, Converter={StaticResource {x:Static t:K.Vis}}}">
               <TextBlock Style="{StaticResource {x:Static t:K.Section}}" Margin="0,22,0,6" Text="{x:Static t:Copy+Detail.Reason}"/>
               <TextBlock Style="{StaticResource {x:Static t:K.Reason}}" Text="{Binding Reason}"/>
+              <ItemsControl ItemsSource="{Binding Waiting}" ItemTemplate="{StaticResource {x:Static t:K.CodeTpl}}" Margin="0,16,0,12"
+                            Visibility="{Binding Remote, Converter={StaticResource {x:Static t:K.Vis}}}"/>
               <!-- Client takes the full row; times share two columns below, so narrow panes and either language keep one structure. -->
-              <StackPanel Style="{StaticResource {x:Static t:K.Fact}}" Margin="0,20,0,14"><TextBlock Style="{StaticResource {x:Static t:K.Label}}" Text="{x:Static t:Copy+Who.Name}"/><TextBlock Style="{StaticResource {x:Static t:K.Value}}" Text="{Binding Client}" ToolTip="{x:Static t:Copy+Who.SelfReported}"/></StackPanel>
+              <StackPanel Style="{StaticResource {x:Static t:K.Fact}}" Margin="0,20,0,14" Visibility="{Binding Local, Converter={StaticResource {x:Static t:K.Vis}}}"><TextBlock Style="{StaticResource {x:Static t:K.Label}}" Text="{x:Static t:Copy+Who.Name}"/><TextBlock Style="{StaticResource {x:Static t:K.Value}}" Text="{Binding Client}" ToolTip="{x:Static t:Copy+Who.SelfReported}"/></StackPanel>
               <UniformGrid Columns="2">
                 <StackPanel Style="{StaticResource {x:Static t:K.Fact}}"><TextBlock Style="{StaticResource {x:Static t:K.Label}}" Text="{x:Static t:Copy+Detail.Submitted}"/><TextBlock Style="{StaticResource {x:Static t:K.Value}}" Text="{Binding Submitted}"/></StackPanel>
                 <StackPanel Style="{StaticResource {x:Static t:K.Fact}}"><TextBlock Style="{StaticResource {x:Static t:K.Label}}" Text="{x:Static t:Copy+Detail.RequestEnds}"/><TextBlock Style="{StaticResource {x:Static t:K.Value}}" Text="{Binding RequestEnds}"/></StackPanel>
@@ -43,7 +45,7 @@
               <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource {x:Static t:K.ScopeTpl}}" Margin="0,-2,0,0"/>
 
               <!-- The badge before it is issued: what approving means. How long it lasts is chosen from the footer link beside Approve. -->
-              <Border Style="{StaticResource {x:Static t:K.Issue}}" Visibility="{Binding GateBad, Converter={StaticResource {x:Static t:K.Vis}}, ConverterParameter=not}">
+              <Border Style="{StaticResource {x:Static t:K.Issue}}" Visibility="{Binding ShowWindowsScope, Converter={StaticResource {x:Static t:K.Vis}}}">
                 <StackPanel>
                   <StackPanel Orientation="Horizontal">
                     <Path Data="{StaticResource {x:Static t:K.Shield}}" Fill="{DynamicResource {x:Static t:K.Accent}}" Width="13" Height="15" Stretch="Uniform" VerticalAlignment="Center"/>
@@ -68,10 +70,10 @@
                 </StackPanel>
               </Border>
 
-              <TextBlock Style="{StaticResource {x:Static t:K.Section}}" Text="{Binding WaitingHead}"/>
+              <TextBlock Style="{StaticResource {x:Static t:K.Section}}" Text="{Binding WaitingHead}" Visibility="{Binding Local, Converter={StaticResource {x:Static t:K.Vis}}}"/>
               <TextBlock Style="{StaticResource {x:Static t:K.Body}}" Foreground="{DynamicResource {x:Static t:K.Muted}}" Text="{x:Static t:Copy+Detail.NoWaiting}"
                          Visibility="{Binding Waiting.Count, Converter={StaticResource {x:Static t:K.Vis}}, ConverterParameter=not}"/>
-              <ItemsControl ItemsSource="{Binding Waiting}" ItemTemplate="{StaticResource {x:Static t:K.CmdTpl}}" Focusable="False"/>
+              <ItemsControl ItemsSource="{Binding Waiting}" ItemTemplate="{StaticResource {x:Static t:K.CmdTpl}}" Focusable="False" Visibility="{Binding Local, Converter={StaticResource {x:Static t:K.Vis}}}"/>
             </StackPanel>
 
             <!-- Access -->
@@ -138,7 +140,7 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
               <Button Style="{StaticResource {x:Static t:K.Secondary}}" Margin="10,0,0,0" Command="{Binding Restart}" IsEnabled="{Binding CanApprove}">
                 <Button.Visibility>
-                  <MultiBinding Converter="{x:Static t:All.Vis}"><Binding Path="IsActive"/><Binding Path="WorkerOn" Converter="{x:Static t:All.Not}"/></MultiBinding>
+                  <MultiBinding Converter="{x:Static t:All.Vis}"><Binding Path="IsActive"/><Binding Path="Local"/><Binding Path="WorkerOn" Converter="{x:Static t:All.Not}"/></MultiBinding>
                 </Button.Visibility>
                 <StackPanel Orientation="Horizontal">
                   <ContentPresenter Content="{Binding Sending}" ContentTemplate="{StaticResource {x:Static t:K.BusyTpl}}" Margin="0,0,8,0"/>
@@ -177,7 +179,7 @@
             <TextBlock Style="{StaticResource {x:Static t:K.Label}}" Margin="0,16,0,3" Text="{x:Static t:Copy+Detail.Description}"/>
             <TextBlock Style="{StaticResource {x:Static t:K.Desc}}" DataContext="{Binding Cmd}" Text="{Binding Desc, Mode=OneWay}" AutomationProperties.Name="{Binding Desc, Mode=OneWay}"/>
             <!-- Task name takes the full row; client and privilege share two columns below, the same structure in either language. -->
-            <StackPanel Style="{StaticResource {x:Static t:K.Fact}}" Margin="0,20,0,14">
+            <StackPanel Style="{StaticResource {x:Static t:K.Fact}}" Margin="0,20,0,14" Visibility="{Binding Local, Converter={StaticResource {x:Static t:K.Vis}}}">
                 <TextBlock Style="{StaticResource {x:Static t:K.Label}}" Text="{x:Static t:Copy+Detail.TaskName}"/>
                 <TextBlock Text="{Binding TaskName}">
                   <TextBlock.Style>
@@ -293,6 +295,12 @@
 
       <!-- Left: segmented lists. Rows lead with the task or description; the readable client name follows. -->
       <DockPanel Margin="16,16,12,12">
+        <DockPanel DockPanel.Dock="Top" Margin="3,0,3,12" LastChildFill="True">
+          <CheckBox DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" IsChecked="{Binding PassMode}"
+                    ToolTip="{x:Static t:RemoteText.PassHint}" Content="{x:Static t:RemoteText.Pass}" Foreground="{DynamicResource {x:Static t:K.Ink}}"/>
+          <TextBlock Text="{Binding Hosts}" TextWrapping="Wrap" ToolTip="{Binding HostDetails}" VerticalAlignment="Center"
+                     FontSize="12" Foreground="{DynamicResource {x:Static t:K.Muted}}"/>
+        </DockPanel>
         <Border DockPanel.Dock="Top" Background="{DynamicResource {x:Static t:K.Raised}}" CornerRadius="8" Padding="3" Margin="0,0,0,12">
           <UniformGrid Columns="3">
             <RadioButton Style="{StaticResource {x:Static t:K.Segment}}" GroupName="tabs" IsChecked="{Binding IsReq}" Content="{Binding RequestsTab}"/>
@@ -456,8 +464,8 @@
           <TextBlock Style="{StaticResource {x:Static t:K.Label}}" Margin="12,0,12,6" FontWeight="SemiBold" Text="{x:Static t:Copy+Inline.Lasts}"/>
           <StackPanel KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
             <RadioButton Style="{StaticResource {x:Static t:K.Pick}}" Tag="{x:Static t:Life.SignOut}" IsChecked="{Binding IsSignOut, Mode=OneWay}" Click="OnLife"
-                         AutomationProperties.Name="{Binding Source={x:Static t:Copy+Inline.SignOut}, Converter={x:Static t:All.Plain}}" AutomationProperties.HelpText="{Binding SignOutEnd}">
-              <StackPanel><AccessText Text="{x:Static t:Copy+Inline.SignOut}" TextWrapping="Wrap"/><TextBlock Style="{StaticResource {x:Static t:K.Label}}" Margin="0,2,0,0" FontWeight="Normal" TextWrapping="Wrap" Text="{Binding SignOutEnd}"/></StackPanel>
+                         AutomationProperties.Name="{Binding FirstOption, Converter={x:Static t:All.Plain}}" AutomationProperties.HelpText="{Binding SignOutEnd}">
+              <StackPanel><AccessText Text="{Binding FirstOption}" TextWrapping="Wrap"/><TextBlock Style="{StaticResource {x:Static t:K.Label}}" Margin="0,2,0,0" FontWeight="Normal" TextWrapping="Wrap" Text="{Binding SignOutEnd}"/></StackPanel>
             </RadioButton>
             <RadioButton Style="{StaticResource {x:Static t:K.Pick}}" Tag="{x:Static t:Life.OneHour}" IsChecked="{Binding IsHour, Mode=OneWay}" Click="OnLife"
                          AutomationProperties.Name="{Binding Source={x:Static t:Copy+Inline.OneHour}, Converter={x:Static t:All.Plain}}" AutomationProperties.HelpText="{Binding HourEnd}">

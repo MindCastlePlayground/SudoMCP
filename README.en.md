@@ -10,7 +10,7 @@ Approve elevated commands in the tray instead of a UAC prompt per command. Indep
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D4)](#requirements)
 [![.NET 8](https://img.shields.io/badge/.NET-8-512BD4)](#requirements)
 [![MCP stdio](https://img.shields.io/badge/MCP-stdio-3346C8)](#mcp-tools)
-[![Source 0.4.1](https://img.shields.io/badge/source-0.4.1-3346C8)](#version-note)
+[![Source 0.5.0](https://img.shields.io/badge/source-0.5.0-3346C8)](#version-note)
 [![Latest release](https://img.shields.io/github/v/release/MindCastlePlayground/PwshMCP?label=latest%20release)](https://github.com/MindCastlePlayground/PwshMCP/releases)
 
 [中文](README.md) · **English**
@@ -23,14 +23,14 @@ Approve elevated commands in the tray instead of a UAC prompt per command. Indep
 
 PwshMCP consists of a local stdio MCP server and a Windows tray app. You authorize installation as administrator once, which sets up a background elevated execution entry point for the **current user**. New requests appear in a native window without stealing focus. Pick a lifetime and approve there, or use the tray.
 
-The tray menu can approve one request or all current requests and enable manual Do Not Disturb. Full screen always stays quiet; automatic muting for presentations and other Windows busy states is optional and enabled by default. Pending indicators remain visible, and deferred requests share one notification when muting ends. A short chime can be enabled or previewed in the menu; it is off by default. Approve all applies only to the current list, never future arrivals. See [notification behavior](docs/NOTIFICATIONS.md).
+The Windows tray can also review sudo requests from paired Linux hosts running SudoMCP. Auto-approve starts off. When enabled it approves pending and new requests across all hosts. Each automatic approval shows a four-second notification unless muted or full screen. The menu previews both chimes. See the [architecture diagram](docs/MULTI-HOST.md) and [notification behavior](docs/NOTIFICATIONS.md).
 
 Completed tasks are encrypted on disk, with the latest 100 summaries and all live tasks kept in memory. Output is loaded on demand. The main window is released after 10 idle seconds while hidden or minimized, and preloaded before a new approval notification appears. See [history storage](docs/HISTORY.md).
 
 <a id="version-note"></a>
 
 > [!IMPORTANT]
-> **The current version is 0.4.1.** Download and extract the [v0.4.1 package](https://github.com/MindCastlePlayground/PwshMCP/releases/tag/v0.4.1), then follow the installation steps below from the extracted directory, or [build from source](#quick-start). The package includes the desktop coordinator, bilingual tray and installation scripts. It requires .NET 8 Desktop Runtime. See the release notes for changes and verification scope.
+> **Source version 0.5.0** supports multiple hosts. [Build from source](#quick-start) and install SudoMCP on each Linux host. For the earlier Windows version, download and extract the [v0.4.1 package](https://github.com/MindCastlePlayground/PwshMCP/releases/tag/v0.4.1), then follow the installation steps below from the extracted directory. The package includes the desktop coordinator, bilingual tray and installation scripts. With 0.4.1, use `PwshMcp.Host.exe` in place of `PwshMcp.Agent.exe` in the configuration examples. It requires .NET 8 Desktop Runtime. See the release notes for changes and verification scope.
 
 ## Features
 
@@ -122,7 +122,7 @@ Once you see “Connected” and “Executor ready”, installation is done.
 {
   "mcpServers": {
     "pwsh": {
-      "command": "C:/Program Files/PwshMCP/PwshMcp.Host.exe",
+      "command": "C:/Program Files/PwshMCP/PwshMcp.Agent.exe",
       "args": ["mcp", "--client", "codex", "--display-name", "Codex"]
     }
   }
@@ -133,7 +133,7 @@ Equivalent Codex `config.toml` entry:
 
 ```toml
 [mcp_servers.pwsh]
-command = 'C:/Program Files/PwshMCP/PwshMcp.Host.exe'
+command = 'C:/Program Files/PwshMCP/PwshMcp.Agent.exe'
 args = ["mcp", "--client", "codex", "--display-name", "Codex"]
 ```
 

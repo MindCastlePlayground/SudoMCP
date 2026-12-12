@@ -4,13 +4,13 @@
 
 # PwshMCP
 
-**面向本地 Agent 的 Windows PowerShell MCP 服务**<br>
+**在 Windows 托盘审批本机 PowerShell 和远端 Linux sudo 请求**<br>
 管理员命令在托盘中批准，不再逐条弹出 UAC；默认每条独立命令都从全新环境开始。
 
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D4)](#环境要求)
 [![.NET 8](https://img.shields.io/badge/.NET-8-512BD4)](#环境要求)
 [![MCP stdio](https://img.shields.io/badge/MCP-stdio-3346C8)](#mcp-工具)
-[![Source 0.4.1](https://img.shields.io/badge/source-0.4.1-3346C8)](#version-note)
+[![Source 0.5.0](https://img.shields.io/badge/source-0.5.0-3346C8)](#version-note)
 [![Latest release](https://img.shields.io/github/v/release/MindCastlePlayground/PwshMCP?label=latest%20release)](https://github.com/MindCastlePlayground/PwshMCP/releases)
 
 **中文** · [English](README.en.md)
@@ -23,14 +23,14 @@
 
 PwshMCP 由一个本地 stdio MCP 服务和一个 Windows 托盘应用组成。安装时用一次管理员授权，为**当前用户**建立后台管理员执行入口；之后 Agent 发起的管理员请求通过不抢焦点的原生窗口提醒，可直接选择有效期并批准，也可在托盘中处理。
 
-托盘右键支持批准指定请求或当前全部请求，并可开启手动免打扰。全屏时保持静默；演示等 Windows 忙碌状态可自动免打扰，退出后合并提醒，待处理标记始终保留。可在菜单开启或试听短音效，默认关闭。“批准全部”只处理当前列表，不自动批准未来申请。详见[请求通知与快捷批准](docs/NOTIFICATIONS.md)。
+同一托盘可连接多台安装了 SudoMCP 的 Linux 主机。**通行模式**默认关闭，开启后自动批准本机和各配对主机的待处理及新请求。非免打扰且未全屏时显示 4 秒通行提示。标准请求与通行提示有独立音效，可在菜单试听。详见[多主机设计与架构图](docs/MULTI-HOST.md)及[请求通知与快捷批准](docs/NOTIFICATIONS.md)。
 
 已完成任务加密归档，内存保留最近 100 条摘要和全部进行中任务，历史输出按需读取。主窗口隐藏或最小化闲置 10 秒后释放；新授权提醒出现前预加载界面。详见[历史存储](docs/HISTORY.md)。
 
 <a id="version-note"></a>
 
 > [!IMPORTANT]
-> **当前版本为 0.4.1。** 下载 [v0.4.1 发布包](https://github.com/MindCastlePlayground/PwshMCP/releases/tag/v0.4.1)，解压后在解压目录按下方安装步骤操作；也可[从源码构建](#快速开始)。发布包包含桌面协调器、双语托盘和安装脚本，运行需要 .NET 8 Desktop Runtime。变更和验证范围见 Release 说明。
+> **当前源码版本为 0.5.0。** 多主机功能请[从源码构建](#快速开始)，远端需另装 SudoMCP。使用旧版时可下载 [v0.4.1 发布包](https://github.com/MindCastlePlayground/PwshMCP/releases/tag/v0.4.1)，解压后在解压目录按下方安装步骤操作。发布包包含桌面协调器、双语托盘和安装脚本，运行需要 .NET 8 Desktop Runtime。变更和验证范围见 Release 说明。
 
 ## 核心能力
 
@@ -116,13 +116,15 @@ powershell -NoProfile -File scripts/install-desktop.ps1 -UserSid $sid -Source ar
 > [!NOTE]
 > “一次 UAC”指安装之后的日常批准与执行。安装、升级或替换受保护程序时仍需要管理员权限。
 
-**4. 连接 Agent** —— 适用于 stdio MCP 宿主；安装盘不同时请修改路径：
+**4. 连接 Agent**
+
+下例使用 0.5.0 的 stdio 入口。若安装的是 0.4.1 发布包，请将可执行文件名改为 `PwshMcp.Host.exe`。按实际安装目录调整路径。
 
 ```json
 {
   "mcpServers": {
     "pwsh": {
-      "command": "C:/Program Files/PwshMCP/PwshMcp.Host.exe",
+      "command": "C:/Program Files/PwshMCP/PwshMcp.Agent.exe",
       "args": ["mcp", "--client", "codex", "--display-name", "Codex"]
     }
   }
@@ -133,7 +135,7 @@ Codex `config.toml` 对应写法：
 
 ```toml
 [mcp_servers.pwsh]
-command = 'C:/Program Files/PwshMCP/PwshMcp.Host.exe'
+command = 'C:/Program Files/PwshMCP/PwshMcp.Agent.exe'
 args = ["mcp", "--client", "codex", "--display-name", "Codex"]
 ```
 

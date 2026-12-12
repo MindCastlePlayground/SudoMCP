@@ -35,7 +35,7 @@ public static class Lives
 
 /// <summary>
 /// Talks to the installed admin executor over its per-user, per-session pipe. Polls Status on its own loop so the broker
-/// monitor never waits on it, and sends Approve/Resume only from a user click. Never falls back to a Windows prompt.
+/// monitor never waits on it. Never falls back to a Windows prompt.
 /// </summary>
 public sealed class Coord : IDisposable
 {

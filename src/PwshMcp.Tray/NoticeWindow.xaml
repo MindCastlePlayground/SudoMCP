@@ -19,24 +19,30 @@
         <TextBlock Text="{Binding TaskName}" Style="{StaticResource {x:Static t:K.Task}}" Margin="0,0,0,6" TextWrapping="Wrap"/>
         <TextBlock Style="{StaticResource {x:Static t:K.Section}}" Margin="0,12,0,4" Text="{x:Static t:Copy+Detail.Reason}"/>
         <TextBlock Text="{Binding Reason}" Style="{StaticResource {x:Static t:K.Reason}}"/>
+        <ItemsControl ItemsSource="{Binding Waiting}" ItemTemplate="{StaticResource {x:Static t:K.CodeTpl}}" Margin="0,14,0,0"
+                      Visibility="{Binding Remote, Converter={StaticResource {x:Static t:K.Vis}}}"/>
         <Border Style="{StaticResource {x:Static t:K.Scope}}" Margin="0,16,0,0">
           <StackPanel>
             <TextBlock Text="{x:Static t:Copy+Who.Scope}" Style="{StaticResource {x:Static t:K.Label}}" FontWeight="SemiBold" Foreground="{DynamicResource {x:Static t:K.Ink}}" Margin="0,0,0,6"/>
-            <TextBlock Text="{x:Static t:Copy+Notify.Scope}" Style="{StaticResource {x:Static t:K.Body}}" FontSize="12.5" LineHeight="18" Margin="0,0,0,10"/>
+            <TextBlock Text="{Binding NoticeScope}" Style="{StaticResource {x:Static t:K.Body}}" FontSize="12.5" LineHeight="18" Margin="0,0,0,10"/>
             <ItemsControl ItemsSource="{Binding Scope}" ItemTemplate="{StaticResource {x:Static t:K.Facts}}" Grid.IsSharedSizeScope="True" Focusable="False"/>
           </StackPanel>
         </Border>
+        <StackPanel Visibility="{Binding Local, Converter={StaticResource {x:Static t:K.Vis}}}">
         <TextBlock Style="{StaticResource {x:Static t:K.Section}}" Margin="0,18,0,8" Text="{Binding WaitingHead}" Visibility="{Binding Waiting.Count, Converter={StaticResource {x:Static t:K.Vis}}}"/>
         <ItemsControl ItemsSource="{Binding Waiting}" Focusable="False">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
               <StackPanel Margin="0,0,0,14">
                 <TextBlock Text="{Binding Desc}" Style="{StaticResource {x:Static t:K.Desc}}" Margin="0,0,0,6" AutomationProperties.Name="{Binding Desc}"/>
-                <t:CodeView Code="{Binding Code}" MaxBody="100"/>
+                <TextBlock Text="{Binding Cwd}" Style="{StaticResource {x:Static t:K.Label}}" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Meta}" Style="{StaticResource {x:Static t:K.Label}}" TextWrapping="Wrap" Margin="0,2,0,6"/>
+                <t:CodeView Code="{Binding Code}" MaxBody="140"/>
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
     <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource {x:Static t:K.Line}}" Padding="0,14,0,0">
@@ -46,7 +52,7 @@
         <TextBlock x:Name="unavailable" Text="{x:Static t:Copy+Notify.Unavailable}" Style="{StaticResource {x:Static t:K.Label}}" TextWrapping="Wrap" Margin="0,0,0,6" Visibility="Collapsed"/>
         <TextBlock Text="{x:Static t:Copy+Approve.DurationHead}" Style="{StaticResource {x:Static t:K.Label}}" Margin="0,0,0,6"/>
         <UniformGrid Columns="2" IsEnabled="{Binding CanPick}" Margin="0,0,0,6">
-          <RadioButton Style="{StaticResource {x:Static t:K.Choice}}" FontSize="12" GroupName="{x:Static t:Names.NoticeLife}" IsChecked="{Binding IsSignOut}" Content="{x:Static t:Copy+Notify.SignOut}" Margin="0,0,3,4"/>
+          <RadioButton Style="{StaticResource {x:Static t:K.Choice}}" FontSize="12" GroupName="{x:Static t:Names.NoticeLife}" IsChecked="{Binding IsSignOut}" Content="{Binding FirstLife}" Margin="0,0,3,4"/>
           <RadioButton Style="{StaticResource {x:Static t:K.Choice}}" FontSize="12" GroupName="{x:Static t:Names.NoticeLife}" IsChecked="{Binding IsHour}" Content="{x:Static t:Copy+Notify.Hour}" Margin="3,0,0,4"/>
           <RadioButton Style="{StaticResource {x:Static t:K.Choice}}" FontSize="12" GroupName="{x:Static t:Names.NoticeLife}" IsChecked="{Binding IsFour}" Content="{x:Static t:Copy+Notify.Four}" Margin="0,0,3,4"/>
           <RadioButton Style="{StaticResource {x:Static t:K.Choice}}" FontSize="12" GroupName="{x:Static t:Names.NoticeLife}" IsChecked="{Binding IsToday}" Content="{x:Static t:Copy+Notify.Today}" Margin="3,0,0,4"/>

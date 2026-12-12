@@ -2,6 +2,7 @@ namespace PwshMcp.Host;
 
 internal static class Names
 {
+    public const string IsolatedClient="isolated";
     public const string Broker="broker", Worker="worker", Mcp="mcp", Service="service", Control="ctl", Grant="--grant", Normal="--normal", Client="--client", DisplayName="--display-name", Parent="--parent", ServiceName="PwshMcpBroker";
     public const int MaxMessage=10_000_000, MaxJobs=1000, MaxCode=524288, MaxClientName=120;
     public static class History { public const int Jobs=100, Grants=100; public const string Directory="history", JobsDirectory="jobs", GrantsDirectory="grants", Extension=".bin"; }

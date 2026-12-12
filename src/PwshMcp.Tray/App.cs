@@ -94,6 +94,7 @@ public sealed class App : Application
         monitor = new Monitor(args.BackendDir, s => Dispatcher.BeginInvoke(DispatcherPriority.Background, () => Publish(s)));
         coord = new Coord(g => Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { if (!Quitting) { vm?.Apply(g); tray?.Render(); } }));
         vm = new MainVm(monitor, coord);
+        vm.Remotes.Start();
         // Nothing is built until it is needed: the tray runs lean until a notice or the user opens the window.
         vm.Shrink();
         reclaim = new Reclaim(Timing.Reclaim, Hold, Drop);
@@ -216,14 +217,16 @@ public sealed class App : Application
         finally { recovering = false; }
     }
 
-    void Quit()
+    async void Quit()
     {
         if (monitor is null || vm is null) return;
         if (!ExitPrompt.Confirm(monitor.Owns, vm.RunningCount)) return;
         Quitting = true;
+        if (vm.PassMode && tray is not null) await tray.StopPassing();
         TrayLog.Write(DiagStage.Stopped);
         reclaim?.Cancel();
         tray?.Dispose();
+        vm.Remotes.Dispose();
         window?.Close();
         coord?.Dispose();
         monitor.Dispose();

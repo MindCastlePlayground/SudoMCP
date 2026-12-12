@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 890" width="1440" height="890" role="img" aria-labelledby="title desc">
+  <title id="title">PwshMCP 与 SudoMCP 多主机审批架构</title>
+  <desc id="desc">Windows 托盘通过命名管道访问本机服务，通过双向 TLS 分别访问信使及其他已配对 Linux 主机。命令由提交方所在的主机执行和记录。</desc>
+  <defs>
+    <marker id="b" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0 0 8 4 0 8Z" fill="#4855b8"/></marker>
+    <marker id="g" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0 0 8 4 0 8Z" fill="#0e7868"/></marker>
+    <style>
+      text{font-family:"Segoe UI","Microsoft YaHei UI","Noto Sans CJK SC",sans-serif;fill:#182137}
+      .title{font-size:34px;font-weight:700}.sub{font-size:19px;fill:#526077}
+      .head{font-size:23px;font-weight:650}.label{font-size:21px;font-weight:600}
+      .detail{font-size:17px;fill:#46536b}.small{font-size:16px;font-weight:600}
+      .blue{fill:#3b46a6}.green{fill:#086859}.white{fill:white}.pale{fill:#e9edff}
+      .card{fill:white;stroke:#ccd4e5;stroke-width:1.5}
+      .local,.remote{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+      .local{stroke:#4855b8;marker-end:url(#b)}.remote{stroke:#0e7868;marker-end:url(#g)}
+    </style>
+  </defs>
+  <rect width="1440" height="890" rx="26" fill="#f8f9fc"/>
+  <text x="46" y="62" class="title">一个 Windows 托盘，分主机审批与执行</text>
+  <text x="47" y="101" class="sub">Agent 在所在主机提交命令。托盘汇总请求并回传决定，各主机独立校验权限、执行并保存结果。</text>
+  <rect x="40" y="142" width="500" height="675" rx="22" fill="#eef0ff" stroke="#d7dcfa"/>
+  <text x="72" y="189" class="head blue">Windows · 本机</text>
+  <rect x="72" y="219" width="436" height="86" rx="14" class="card"/>
+  <text x="95" y="253" class="label">本机 Agent</text>
+  <text x="95" y="282" class="detail">stdio → PwshMcp.Agent.exe</text>
+  <path d="M290 305V350" class="local"/>
+  <rect x="72" y="353" width="436" height="116" rx="14" class="card"/>
+  <text x="95" y="389" class="label">Windows Broker 与管理员协调器</text>
+  <text x="95" y="420" class="detail">校验用户、会话及客户端授权</text>
+  <text x="95" y="447" class="detail">普通或管理员 Worker → PowerShell</text>
+  <path d="M290 473V558" class="local" marker-start="url(#b)"/>
+  <text x="307" y="522" class="small blue">命名管道</text>
+  <rect x="72" y="561" width="436" height="206" rx="16" fill="#3644a4"/>
+  <text x="95" y="603" class="head white">PwshMCP 托盘与审批窗口</text>
+  <text x="95" y="640" class="detail pale">主机状态 · 请求队列 · 授权 · 任务输出</text>
+  <path d="M95 662H484" stroke="#808bd4"/>
+  <text x="95" y="698" class="detail white">标准模式　查看参数后批准或拒绝</text>
+  <text x="95" y="731" class="detail white">通行模式　自动批准，非免打扰时提示</text>
+  <rect x="801" y="142" width="599" height="452" rx="22" fill="#e6f5f0" stroke="#c8e6da"/>
+  <text x="834" y="189" class="head green">Linux 01 · 信使</text>
+  <rect x="834" y="219" width="534" height="86" rx="14" class="card"/>
+  <text x="858" y="253" class="label">远端 Agent</text>
+  <text x="858" y="282" class="detail">stdio → sudomcp（提交、查询、输出、取消）</text>
+  <path d="M1101 305V362" class="remote"/>
+  <text x="1118" y="341" class="small green">Unix socket · 内核提供 UID</text>
+  <rect x="834" y="365" width="534" height="90" rx="14" class="card"/>
+  <text x="858" y="400" class="label">SudoMCP Broker</text>
+  <text x="858" y="430" class="detail">校验 UID、实例、请求摘要、有效期与运行策略</text>
+  <path d="M959 455V490M1239 455V490" class="remote" style="marker-end:none"/>
+  <path d="M959 467V490" class="remote"/>
+  <path d="M1239 467V490" class="remote"/>
+  <rect x="834" y="493" width="251" height="75" rx="12" class="card"/>
+  <text x="857" y="523" class="label">Linux 执行器</text>
+  <text x="857" y="548" class="detail">本人或 sudo → root</text>
+  <rect x="1114" y="493" width="254" height="75" rx="12" class="card"/>
+  <text x="1138" y="523" class="label">SQLite</text>
+  <text x="1138" y="548" class="detail">请求、授权、输出、决定</text>
+  <rect x="801" y="637" width="599" height="180" rx="22" fill="#eef8f5" stroke="#99c7b9" stroke-width="2" stroke-dasharray="7 7"/>
+  <text x="834" y="682" class="head green">Linux 02 … N · 新增主机</text>
+  <rect x="834" y="706" width="534" height="81" rx="14" class="card"/>
+  <text x="858" y="740" class="label">独立的 SudoMCP Broker</text>
+  <text x="858" y="768" class="detail">各自持有实例 ID、服务证书、用户策略和任务库</text>
+  <path d="M512 612H560Q580 612 580 592V430Q580 410 600 410H830" class="remote" marker-start="url(#g)"/>
+  <text x="678" y="318" text-anchor="middle" class="label green">双向 TLS</text>
+  <text x="678" y="349" text-anchor="middle" class="detail">Windows 主动连接</text>
+  <text x="678" y="378" text-anchor="middle" class="detail">默认 TCP 9476</text>
+  <text x="694" y="451" text-anchor="middle" class="small green">读取请求与状态</text>
+  <text x="694" y="480" text-anchor="middle" class="small green">回传审批决定</text>
+  <path d="M512 712H560Q580 712 580 729Q580 746 600 746H830" class="remote" marker-start="url(#g)"/>
+  <text x="690" y="710" text-anchor="middle" class="small green">逐台配对，独立同步</text>
+  <text x="46" y="859" class="detail">SSH 仅用于安装和配对。日常审批由托盘发起连接，Linux MCP 接口不提供批准工具。</text>
+</svg>
