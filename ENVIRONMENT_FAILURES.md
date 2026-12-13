@@ -75,3 +75,4 @@
 
 - 2026-11-03 界面修复委派：agy 已核实 gemini-4-argon-medium，但首轮返回 RESOURCE_EXHAUSTED/429、Individual quota reached（约 142 小时后恢复），无代码改动；等待用户决定本次替代执行者。CUA 读取 PwshMCP 可访问性树成功，但截图 FrameArrived 超时，点击缺少坐标几何；不重复发送点击。rg 的 Windows 路径通配符未展开且猜测 CodeView.cs 路径失败；先枚举确认实现位于 Code.cs。首次 git push 无 upstream，使用 git push --set-upstream origin main 成功。
 
+- 2026-12-14 管理员权限自诊断验收时，隔离通道首次 dotnet build 返回失败（0 警告、0 错误），未显示具体原因。按仓库构建脚本使用 -m:1 并将输出级别改为 minimal 后构建成功，12 项集成检查通过。
