@@ -252,8 +252,10 @@
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <Path Data="{StaticResource {x:Static t:K.Mark}}" Fill="{DynamicResource {x:Static t:K.Accent}}" Width="22" Height="22" Stretch="Uniform"/>
           <TextBlock Margin="10,0,0,0" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Text="{x:Static t:Copy.Product}"/>
-          <TextBlock Margin="8,1,16,0" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource {x:Static t:K.Muted}}" Text="{x:Static t:Copy.Version}"
-                     Typography.NumeralAlignment="Tabular"/>
+          <StackPanel Margin="8,0,16,0" VerticalAlignment="Center">
+            <TextBlock FontSize="12" Foreground="{DynamicResource {x:Static t:K.Muted}}" Text="{x:Static t:Copy.Version}" Typography.NumeralAlignment="Tabular"/>
+            <TextBlock FontSize="12" Foreground="{DynamicResource {x:Static t:K.Ink}}" Text="{x:Static t:Copy+Tray.Privilege}"/>
+          </StackPanel>
         </StackPanel>
         <DockPanel x:Name="connLane" Grid.Column="1" VerticalAlignment="Center" LastChildFill="True" Margin="0,0,12,0">
           <!-- Each status chip opens the repair window on its own part; reachable with or without a selection, online or not. -->

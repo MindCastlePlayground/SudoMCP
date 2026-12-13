@@ -11,7 +11,7 @@ public sealed class TrayHost : IDisposable
     const int WmSettingChange = 0x001A, WmDpiChanged = 0x02E0, WmDisplayChange = 0x007E;
     readonly Forms.NotifyIcon icon = new();
     readonly Forms.ContextMenuStrip menu = new();
-    readonly Forms.ToolStripMenuItem status, open, review, repair, revoke, exit, lang, zh, en;
+    readonly Forms.ToolStripMenuItem status, privilege, admin, open, review, repair, revoke, exit, lang, zh, en;
     readonly Dictionary<(Glyph, bool, bool), System.Drawing.Icon> cache = [];
     readonly HwndSource sink;
     readonly uint taskbarCreated;
@@ -43,6 +43,8 @@ public sealed class TrayHost : IDisposable
     {
         this.vm = vm; this.show = show; this.quit = quit; this.warm = warm;
         status = new(Copy.Conn.Connecting) { Enabled = false };
+        privilege = new(Copy.Tray.Privilege) { Enabled = false };
+        admin = new(Copy.Gate.Checking, null, (_, _) => { show(null); vm.Fix.Ask(Part.Exec); });
         bold = new System.Drawing.Font(menu.Font, System.Drawing.FontStyle.Bold);
         open = new(Copy.Tray.Open, null, (_, _) => show(null)) { Font = bold };
         review = new(string.Format(Copy.Tray.Review, 0), null, (_, _) => show(Tab.Requests)) { Visible = false };
@@ -69,7 +71,7 @@ public sealed class TrayHost : IDisposable
         sound.DropDownItems.AddRange([soundOn, soundTry, tryPass]);
         menu.Opening += (_, _) => Menu();
         approveAll.Click += async (_, _) => { if (approveAll.Tag is string[] ids) await Approve(ids, quickLife); };
-        menu.Items.AddRange([status, new Forms.ToolStripSeparator(), open, hosts, review, approve, approveAll, duration, pass, quiet, sound, repair, new Forms.ToolStripSeparator(), revoke, lang, new Forms.ToolStripSeparator(), exit]);
+        menu.Items.AddRange([status, privilege, admin, new Forms.ToolStripSeparator(), open, hosts, review, approve, approveAll, duration, pass, quiet, sound, repair, new Forms.ToolStripSeparator(), revoke, lang, new Forms.ToolStripSeparator(), exit]);
         icon.ContextMenuStrip = menu;
         icon.Text = Copy.Tray.Offline;
         icon.DoubleClick += (_, _) => show(null);
@@ -121,7 +123,10 @@ public sealed class TrayHost : IDisposable
             foreach (var i in stale) i.Dispose();
         }
         // Full screen holds notices back silently; only a chosen or Windows quiet mode is named.
-        icon.Text = Clip((vm.PassMode ? RemoteText.Pass + " · " : "") + Tip(glyph, pending) + (hush is Hush.Manual or Hush.Auto ? " · " + Copy.Notify.Quiet : ""));
+        privilege.Text = Copy.Tray.Privilege;
+        admin.Text = vm.GateBad ? $"{vm.GateTitle} · {Copy.Tray.RepairAdmin}" : vm.GateTitle;
+        admin.ToolTipText = vm.GateTip ?? Copy.Fix.Hint;
+        icon.Text = Clip($"{Copy.Tray.Privilege}\n{vm.GateTitle}\n" + (vm.PassMode ? RemoteText.Pass + " · " : "") + Tip(glyph, pending) + (hush is Hush.Manual or Hush.Auto ? " · " + Copy.Notify.Quiet : ""));
         status.Text = s.Conn == Conn.Online ? vm.ConnDetail : $"{vm.ConnTitle} · {s.Detail}";
         review.Text = string.Format(Copy.Tray.Review, vm.PendingCount);
         review.Visible = pending;

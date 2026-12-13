@@ -111,7 +111,7 @@ powershell -NoProfile -File scripts/install-desktop.ps1 -UserSid $sid -Source ar
 & "$env:ProgramFiles\SudoMCP\SudoMcp.Tray.exe" --show
 ```
 
-看到“已连接”和“执行器就绪”即完成安装。
+看到“已连接”和“后台以管理员身份运行”即完成安装。悬停托盘图标或打开右键菜单，可分别查看托盘进程权限与后台状态。托盘使用普通权限即可。后台离线时，点击“修复管理员权限…”并选择“启动管理员执行器”。如果计划任务未能恢复后台，可在同一窗口选择“以管理员身份启动”。恢复后台不会授予客户端权限。
 
 > [!NOTE]
 > “一次 UAC”指安装之后的日常批准与执行。安装、升级或替换受保护程序时仍需要管理员权限。
@@ -168,9 +168,6 @@ args = ["mcp", "--client", "codex", "--display-name", "Codex"]
 | `session_reset` · `session_close` | 重建或关闭持久 shell，必须附带动作描述 |
 | `context_set` · `context_clear` | 命名一组环境覆盖（通过 `session` 参数指定名称），供 `run(context=...)` 的新进程使用 |
 | `env_info` | 查看环境来源与覆盖项名称，不返回秘密值 |
-| `admin_diagnose` | Windows 管理员权限自诊断，无参数。只读检查 MCP 进程、代理服务、管理员协调器、当前客户端的授权及执行器心跳，不发起审批或 UAC |
-
-`admin_diagnose` 的 `canRunElevated` 根据有效授权和最近 15 秒的执行器心跳判断，未实际执行提权命令。代理服务无法查询时该值为 `null`。若授权仍有效但执行器没有心跳或心跳已过期，按 `nextAction` 检查托盘中的执行器（`checkWorker`）或恢复管理员协调器（`recoverCoordinator`）。`processElevated` 只表示当前 MCP 进程自身的权限。
 
 **怎么选？** 默认每条命令独立运行；只需在命令之间传几个值时用 context；确实需要整个 shell 状态（变量、函数、目录）时才用 session。
 

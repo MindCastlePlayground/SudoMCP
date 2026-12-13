@@ -17,7 +17,6 @@ public static class Protocol
     public const string Product = "SudoMCP";
 #endif
     public const string Version = "0.4.0";
-    public static readonly TimeSpan WorkerHeartbeatLimit = TimeSpan.FromSeconds(15);
     public static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) } };
 }
 public static class Ops

@@ -50,7 +50,7 @@ public static class Rk
 public static class Timing
 {
     public static readonly TimeSpan Poll = TimeSpan.FromSeconds(1), Probe = TimeSpan.FromMilliseconds(1500);
-    public static readonly TimeSpan Heartbeat = SudoMcp.Shared.Protocol.WorkerHeartbeatLimit, WorkerGrace = TimeSpan.FromSeconds(3);
+    public static readonly TimeSpan Heartbeat = TimeSpan.FromSeconds(15), WorkerGrace = TimeSpan.FromSeconds(3);
     public static readonly TimeSpan Confirm = TimeSpan.FromSeconds(4), DoneClose = TimeSpan.FromMilliseconds(1500);
     public static readonly TimeSpan RequestLife = TimeSpan.FromHours(24), RestartWindow = TimeSpan.FromMinutes(1);
     public static readonly TimeSpan Copied = TimeSpan.FromMilliseconds(1500), Fade = TimeSpan.FromMilliseconds(180), Turn = TimeSpan.FromMilliseconds(120);
@@ -122,6 +122,9 @@ public static class Copy
 
     public static class Tray
     {
+        static readonly bool elevated = Launch.IsAdmin();
+        public static string Privilege => elevated ? T("托盘 · 管理员权限", "Tray · Administrator") : T("托盘 · 普通权限", "Tray · Standard user");
+        public static string RepairAdmin => T("修复管理员权限…", "Restore admin access…");
         public static string Offline => T("SudoMCP · 未连接", "SudoMCP · Not connected");
         public static string Idle => T("SudoMCP · 无管理员授权", "SudoMCP · No admin access");
         public static string ActiveOne => T("SudoMCP · 管理员授权生效中", "SudoMCP · Admin access active");
@@ -424,10 +427,10 @@ public static class Copy
     /// <summary>The installed admin executor that applies approvals without a Windows prompt.</summary>
     public static class Gate
     {
-        public static string Checking => T("检查执行器…", "Checking executor…");
-        public static string Ready => T("执行器就绪", "Executor ready");
-        public static string Down => T("执行器离线", "Executor offline");
-        public static string Broken => T("执行器需修复", "Executor needs repair");
+        public static string Checking => T("检查管理员后台…", "Checking admin service…");
+        public static string Ready => T("后台以管理员身份运行", "Admin service elevated");
+        public static string Down => T("管理员后台离线", "Admin service offline");
+        public static string Broken => T("管理员后台验证失败", "Admin service unverified");
         public static string Head => T("暂时无法在此批准", "Can't approve here right now");
         public static string DownBody => T("没有连上已安装的管理员执行器。它由安装程序注册，在你登录 Windows 时启动。点“修复执行器”可以立即启动它；从未安装则以管理员身份运行一次 scripts\\install-desktop.ps1。",
             "The installed admin executor isn't answering. The installer registers it to start when you sign in to Windows. Choose Fix executor to start it now. Never installed: run scripts\\install-desktop.ps1 once as administrator.");
@@ -472,15 +475,15 @@ public static class Copy
         public static string Other => T("代理由其他程序运行，托盘不会结束它。", "Another program runs this broker; the tray won't stop it.");
 
         public static string ExecHead => T("管理员执行器", "Admin executor");
-        public static string ExecWhat => T("已安装的后台程序。你批准请求时，由它授予管理员权限，不弹出 Windows 提示。",
-            "The installed service that applies your approvals without a Windows prompt.");
+        public static string ExecWhat => T("托盘可用普通权限运行。批准请求需要后台执行器以管理员身份运行。",
+            "The tray can run as a standard user. Approvals require an elevated background executor.");
         public static string ExecOn => T("执行器就绪，可以在此批准请求。", "Ready. You can approve requests here.");
         public static string ExecCheck => T("正在检查执行器…", "Checking the executor…");
         public static string ExecOff => T("执行器没有响应。“启动执行器”会运行安装时注册的计划任务，通常不会弹出 Windows 提示。",
             "The executor isn't answering. Start executor runs the scheduled task set up at install, which normally shows no Windows prompt.");
         public static string ExecBroken => T("执行器有响应，但未通过检查。可以再启动一次；仍然失败时，以管理员身份重新运行 scripts\\install-desktop.ps1。",
             "The executor answered but failed its checks. Try starting it again; if that fails, rerun scripts\\install-desktop.ps1 as administrator.");
-        public static string Start => T("启动执行器(_S)", "_Start executor");
+        public static string Start => T("启动管理员执行器(_S)", "_Start admin executor");
         public static string Starting => T("正在启动并检查…", "Starting and checking…");
         public static string ElevHead => T("需要管理员确认", "Needs administrator approval");
         public static string ElevBody => T("可改为以管理员身份启动执行器。Windows 会询问一次，效果持续到注销。",
