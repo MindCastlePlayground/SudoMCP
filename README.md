@@ -168,6 +168,9 @@ args = ["mcp", "--client", "codex", "--display-name", "Codex"]
 | `session_reset` · `session_close` | 重建或关闭持久 shell，必须附带动作描述 |
 | `context_set` · `context_clear` | 命名一组环境覆盖（通过 `session` 参数指定名称），供 `run(context=...)` 的新进程使用 |
 | `env_info` | 查看环境来源与覆盖项名称，不返回秘密值 |
+| `admin_diagnose` | Windows 管理员权限自诊断，无参数。只读检查 MCP 进程、代理服务、管理员协调器、当前客户端的授权及执行器心跳，不发起审批或 UAC |
+
+`admin_diagnose` 的 `canRunElevated` 根据有效授权和最近 15 秒的执行器心跳判断，未实际执行提权命令。代理服务无法查询时该值为 `null`。若授权仍有效但执行器没有心跳或心跳已过期，按 `nextAction` 检查托盘中的执行器（`checkWorker`）或恢复管理员协调器（`recoverCoordinator`）。`processElevated` 只表示当前 MCP 进程自身的权限。
 
 **怎么选？** 默认每条命令独立运行；只需在命令之间传几个值时用 context；确实需要整个 shell 状态（变量、函数、目录）时才用 session。
 

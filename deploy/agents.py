@@ -236,7 +236,10 @@ def probe(cmd, name):
     r = subprocess.run(cmd,input=data,capture_output=True,encoding="utf8",timeout=20)
     replies = [json.loads(line)["result"] for line in r.stdout.splitlines()]
     if (r.returncode or len(replies)!=3 or replies[-1].get("isError") or
-            replies[0]["serverInfo"]["name"] != NEW_NAME or len(replies[1]["tools"])!=11):
+            replies[0]["serverInfo"]["name"] != NEW_NAME or
+            not {"run", "status", "output", "cancel", "grants", "request_access", "session_reset",
+                 "session_close", "context_set", "context_clear", "env_info", "admin_diagnose"}
+            .issubset(tool["name"] for tool in replies[1]["tools"])):
         raise RuntimeError("MCP verification failed for "+name)
     print(name, replies[0]["serverInfo"]["version"], len(replies[1]["tools"]), "tools, env_info OK")
 

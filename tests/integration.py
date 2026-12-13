@@ -141,6 +141,22 @@ class Integration:
                     tools = {x['name']: x for x in answer['result']['tools']}
                     assert 'description' in tools['run']['inputSchema']['required'], tools['run']
                     assert 'taskName' in tools['request_access']['inputSchema']['required'], tools['request_access']
+                    assert 'admin_diagnose' in tools, tools
+                    assert tools['admin_diagnose']['inputSchema']['required'] == [], tools['admin_diagnose']
+            before_diagnose = cls.call(op='snapshot')['snapshot']
+            mcp.stdin.write(json.dumps(dict(jsonrpc='2.0', id=25, method='tools/call', params=dict(name='admin_diagnose', arguments={})))+'\n');mcp.stdin.flush()
+            diagnosed = json.loads(mcp.stdout.readline())
+            assert diagnosed['id'] == 25 and 'result' in diagnosed and not diagnosed['result']['isError'], diagnosed
+            diagnosis = json.loads(diagnosed['result']['content'][0]['text'])
+            assert diagnosis['broker'] == 'ready', diagnosis
+            assert diagnosis['grant'] == 'none', diagnosis
+            assert diagnosis['worker'] == 'notApplicable', diagnosis
+            assert diagnosis['canRunElevated'] is False, diagnosis
+            assert isinstance(diagnosis['coordinator'], str), diagnosis
+            after_diagnose = cls.call(op='snapshot')['snapshot']
+            assert after_diagnose['grants'] == before_diagnose['grants'], (before_diagnose, after_diagnose)
+            assert after_diagnose['jobs'] == before_diagnose['jobs'], (before_diagnose, after_diagnose)
+            results.append('stdio MCP admin_diagnose reports unelevated readiness without authorization side effects')
             mcp.stdin.write(json.dumps(dict(jsonrpc='2.0', id=3, method='tools/call', params=dict(name='run', arguments=dict(code="'mcp-ok'", cwd=str(cls.ROOT), privilege='normal'))))+'\n');mcp.stdin.flush()
             missing = json.loads(mcp.stdout.readline())
             assert missing['id'] == 3 and missing['result']['isError'], missing

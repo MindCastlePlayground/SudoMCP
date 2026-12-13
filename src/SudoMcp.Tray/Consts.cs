@@ -50,7 +50,7 @@ public static class Rk
 public static class Timing
 {
     public static readonly TimeSpan Poll = TimeSpan.FromSeconds(1), Probe = TimeSpan.FromMilliseconds(1500);
-    public static readonly TimeSpan Heartbeat = TimeSpan.FromSeconds(15), WorkerGrace = TimeSpan.FromSeconds(3);
+    public static readonly TimeSpan Heartbeat = SudoMcp.Shared.Protocol.WorkerHeartbeatLimit, WorkerGrace = TimeSpan.FromSeconds(3);
     public static readonly TimeSpan Confirm = TimeSpan.FromSeconds(4), DoneClose = TimeSpan.FromMilliseconds(1500);
     public static readonly TimeSpan RequestLife = TimeSpan.FromHours(24), RestartWindow = TimeSpan.FromMinutes(1);
     public static readonly TimeSpan Copied = TimeSpan.FromMilliseconds(1500), Fade = TimeSpan.FromMilliseconds(180), Turn = TimeSpan.FromMilliseconds(120);
