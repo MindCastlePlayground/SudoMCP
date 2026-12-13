@@ -76,3 +76,4 @@
 - 2026-11-03 界面修复委派：agy 已核实 gemini-4-argon-medium，但首轮返回 RESOURCE_EXHAUSTED/429、Individual quota reached（约 142 小时后恢复），无代码改动；等待用户决定本次替代执行者。CUA 读取 PwshMCP 可访问性树成功，但截图 FrameArrived 超时，点击缺少坐标几何；不重复发送点击。rg 的 Windows 路径通配符未展开且猜测 CodeView.cs 路径失败；先枚举确认实现位于 Code.cs。首次 git push 无 upstream，使用 git push --set-upstream origin main 成功。
 
 - 2026-12-14 管理员权限自诊断验收时，隔离通道首次 dotnet build 返回失败（0 警告、0 错误），未显示具体原因。按仓库构建脚本使用 -m:1 并将输出级别改为 minimal 后构建成功，12 项集成检查通过。
+- 2026-12-14 托盘更新时守护进程自动拉起旧实例，直接复制遇到文件锁。更新脚本的字符串参数 $Task 与局部变量 $task 同名，导致启动任务时名称为空。已区分变量并核对计划任务 Running，安装后实测权限标签及修复窗口。agy 目录未列出 gemini-3.8-flash-high，Chrome 标签列表未确认 YuC Profile，未刷新 Pinterest 或引用外部案例。

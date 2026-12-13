@@ -58,24 +58,24 @@ try {
     [TrayUpdate]::Say($Log, "backup=$backup")
 
     # Stop the daemon first so it cannot relaunch the tray while files are being replaced.
-    $task = Get-ScheduledTask -TaskName $Task -ErrorAction SilentlyContinue
-    if ($task) {
-        if ($task.State -eq 'Running') {
+    $daemonTask = Get-ScheduledTask -TaskName $Task -ErrorAction SilentlyContinue
+    if ($daemonTask) {
+        if ($daemonTask.State -eq 'Running') {
             try {
-                Stop-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath -ErrorAction Stop
+                Stop-ScheduledTask -TaskName $daemonTask.TaskName -TaskPath $daemonTask.TaskPath -ErrorAction Stop
                 [TrayUpdate]::Say($Log, 'daemon task stopped')
             } catch {
                 [TrayUpdate]::Say($Log, 'daemon task stop skipped: ' + $_.Exception.Message)
             }
         } else {
-            [TrayUpdate]::Say($Log, "daemon task state=$($task.State); skip Stop-ScheduledTask")
+            [TrayUpdate]::Say($Log, "daemon task state=$($daemonTask.State); skip Stop-ScheduledTask")
         }
     }
     foreach ($d in [TrayUpdate]::Daemons()) {
         [TrayUpdate]::Say($Log, "stop daemon pid=$($d.ProcessId)")
         Stop-Process -Id $d.ProcessId -Force -ErrorAction SilentlyContinue
     }
-    if ($task -or [TrayUpdate]::Daemons().Count -gt 0) { Start-Sleep -Seconds 2 }
+    if ($daemonTask -or [TrayUpdate]::Daemons().Count -gt 0) { Start-Sleep -Seconds 2 }
 
     $old = [TrayUpdate]::Tray()
     while ($old) {
@@ -95,9 +95,9 @@ try {
     }
     [TrayUpdate]::Say($Log, 'installed product version=' + (Get-Item (Join-Path $target ([TrayUpdate]::Files[0]))).VersionInfo.ProductVersion)
 
-    if ($task) {
+    if ($daemonTask) {
         try {
-            Start-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath -ErrorAction Stop
+            Start-ScheduledTask -TaskName $daemonTask.TaskName -TaskPath $daemonTask.TaskPath -ErrorAction Stop
             [TrayUpdate]::Say($Log, 'daemon task started')
         } catch {
             [TrayUpdate]::Say($Log, 'daemon task start skipped: ' + $_.Exception.Message)
