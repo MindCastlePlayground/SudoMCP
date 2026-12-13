@@ -175,7 +175,7 @@ args = ["mcp", "--client", "codex", "--display-name", "Codex"]
 
 首次安装支持热更新的版本时，用 `scripts/install-desktop.ps1 -UserSid $sid -Source artifacts/package -PublisherCertificate <可信发布者公钥证书.cer>` 固定发布密钥。请通过可信渠道核对证书。没有固定密钥的安装不接受免确认更新。旧版首次迁移仍需管理员安装，先等现有命令完成。
 
-发布端在 PowerShell 7 中运行 `scripts/new-update.ps1 -Source artifacts/package -Sequence 1 -CertificateThumbprint <签名证书指纹>`。私钥留在发布端的当前用户证书存储区，后续版本使用严格递增的序号。将产物中的 `update.zip`、`update.sig` 和 `update.seq` 一起交给安装端。
+发布端在 PowerShell 7 中运行 `scripts/new-update.ps1 -Source artifacts/package -Sequence 1 -CertificateThumbprint <签名证书指纹>`。使用独立的 RSA 发布密钥（至少 2048 位），私钥只保留在受控发布端的当前用户证书存储区。能使用该私钥的账户可以发布以管理员权限运行的代码。请勿复用远程连接的客户端证书。后续版本使用严格递增的序号。将产物中的 `update.zip`、`update.sig` 和 `update.seq` 一起交给安装端。
 
 安装端执行 `scripts/update.ps1 -Source <更新包目录>`。已运行的管理员后台校验签名、序号和程序入口，再原子切换版本。更新无需再次审批，不改变客户端授权范围和到期时间。通行模式和自动授权列表仅在同次登录的托盘热切换中交接，普通重启仍默认关闭。
 

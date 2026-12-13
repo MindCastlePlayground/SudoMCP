@@ -13,7 +13,7 @@ internal static class Program
         Console.CancelKeyPress+=(_,e)=>{e.Cancel=true;stop.Cancel();};
         try
         {
-            if(args.FirstOrDefault()==AdminNames.Probe) return Releases.Running==args.ElementAtOrDefault(1)?0:2;
+            if(args.FirstOrDefault()==AdminNames.Probe) return Releases.MatchesProbe(args)?0:2;
             if(args.FirstOrDefault()==AdminNames.Update && args.Length==2)
             {
                 var reply=await new AdminClient().SendAsync(new(){Op=AdminOp.Update,Id=args[1]},stop.Token);

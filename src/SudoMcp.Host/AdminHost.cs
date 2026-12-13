@@ -61,12 +61,15 @@ internal sealed class AdminHost
             {
                 foreach (var (id, pool) in workers.ToArray())
                 {
-                    pool.Refresh();
-                    if (pool.Finished) { workers.Remove(id); pool.Dispose(); }
+                    try
+                    {
+                        pool.Refresh();
+                        if (pool.Finished) { workers.Remove(id); pool.Dispose(); }
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+                    { RuntimeLog.Write(AdminNames.Mode, AdminNames.Worker, ex); }
                 }
             }
-            catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception)
-            { RuntimeLog.Write(AdminNames.Mode, AdminNames.Worker, ex); }
             finally { gate.Release(); }
         }
     }
@@ -181,22 +184,12 @@ internal sealed class AdminHost
         var root = new DirectoryInfo(AdminNames.Directory);
         for (var dir = root; dir is not null; dir = dir.Parent)
             if ((dir.Attributes & FileAttributes.ReparsePoint) != 0) throw new UnauthorizedAccessException(AdminNames.Protected);
-        CheckAcl(root.GetAccessControl());
-        foreach (var file in root.GetFiles())
+        InstalledFiles.CheckDirectory(root);
+        var current = Releases.Current;
+        if (current != Releases.Base)
         {
-            if ((file.Attributes & FileAttributes.ReparsePoint) != 0) throw new UnauthorizedAccessException(AdminNames.Protected);
-            CheckAcl(file.GetAccessControl());
+            InstalledFiles.CheckPath(new DirectoryInfo(Path.Combine(root.FullName, Releases.Folder)));
+            InstalledFiles.CheckDirectory(new DirectoryInfo(Releases.DirectoryFor(current)));
         }
-    }
-
-    static void CheckAcl(FileSystemSecurity acl)
-    {
-        var admin = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
-        var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
-        var owner = acl.GetOwner(typeof(SecurityIdentifier));
-        if (!Equals(owner, admin) && !Equals(owner, system)) throw new UnauthorizedAccessException(AdminNames.Protected);
-        const FileSystemRights write = FileSystemRights.Write | FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership;
-        foreach (FileSystemAccessRule rule in acl.GetAccessRules(true, true, typeof(SecurityIdentifier)))
-            if (rule.AccessControlType == AccessControlType.Allow && (rule.FileSystemRights & write) != 0 && !Equals(rule.IdentityReference, admin) && !Equals(rule.IdentityReference, system)) throw new UnauthorizedAccessException(AdminNames.Protected);
     }
 }

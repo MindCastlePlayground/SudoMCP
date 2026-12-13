@@ -11,6 +11,7 @@ public static class Releases
     public static readonly string Root = FindRoot();
     public static readonly string Running = Same(Here, Root) ? Base : Path.GetFileName(Here);
     public static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    public static bool MatchesProbe(string[] args) => args.Length == 3 && args[1] == Running && args[2] == Protocol.Product;
     public static bool Valid(string value) => long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var n)
         && n > 0 && value == n.ToString(CultureInfo.InvariantCulture);
 

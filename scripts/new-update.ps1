@@ -20,8 +20,8 @@ if (-not $cert.HasPrivateKey) { throw 'The selected CurrentUser\My certificate h
 $rsa = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($cert)
 if (-not $rsa -or $rsa.KeySize -lt 2048) { throw 'An RSA signing key of at least 2048 bits is required.' }
 
-$allowed = '^(SudoMcp\.(Host|Agent|Admin|Tray|Shared|Execution)\.(exe|dll|pdb|deps\.json|runtimeconfig\.json)|chime\.wav)$'
-$files = @(Get-ChildItem -LiteralPath $Source -File | Where-Object Name -Match $allowed | Sort-Object Name)
+$allowed = '^(SudoMcp\.(Host|Agent|Admin|Tray)\.(exe|dll|pdb|deps\.json|runtimeconfig\.json)|SudoMcp\.(Shared|Execution)\.(dll|pdb)|chime\.wav)$'
+$files = @(Get-ChildItem -LiteralPath $Source -File | Where-Object Name -CMatch $allowed | Sort-Object Name)
 $required = foreach ($entry in 'Host','Agent','Admin','Tray') {
     foreach ($extension in 'exe','dll','deps.json','runtimeconfig.json') { "SudoMcp.$entry.$extension" }
 }

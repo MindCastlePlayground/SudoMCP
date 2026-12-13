@@ -31,7 +31,7 @@ public sealed class App : Application
     [STAThread]
     public static int Main(string[] argv)
     {
-        if (argv.FirstOrDefault() == AdminNames.Probe) return Releases.Running == argv.ElementAtOrDefault(1) ? 0 : 2;
+        if (argv.FirstOrDefault() == AdminNames.Probe) return Releases.MatchesProbe(argv) ? 0 : 2;
         var a = Args.Parse(argv);
         var root = a.Mode == Mode.Tray && a.BackendDir is null && Releases.Running == Releases.Base;
         if (root && Releases.Current != Releases.Base) return RunReleases(argv);

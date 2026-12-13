@@ -149,6 +149,14 @@ class HotUpdate:
             old_output = cls.ctl(host, op='output', id=old_id)
             assert 'old-finished' in old_output['output'], old_output
 
+            fresh = subprocess.run(
+                [str(temp / 'SudoMcp.Agent.exe'), 'mcp', '--client', client + '-fresh'],
+                input=json.dumps(dict(jsonrpc='2.0', id=5, method='initialize', params={})) + '\n',
+                text=True, encoding='utf-8', capture_output=True, timeout=12,
+                cwd=temp, creationflags=cls.FLAGS, check=True,
+            )
+            assert json.loads(fresh.stdout)['result']['serverInfo']['name'] == 'SudoMCP.Tests', fresh
+
             snapshot = cls.ctl(host, op='snapshot')['snapshot']
             persisted = next(g for g in snapshot['grants'] if g['id'] == grant_id)
             assert persisted['state'] == 'pending' and persisted['id'] == grant_id, persisted

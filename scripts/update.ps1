@@ -9,6 +9,12 @@ foreach ($name in 'update.zip','update.sig','update.seq') {
     if (-not (Test-Path -LiteralPath (Join-Path $Source $name) -PathType Leaf)) { throw "Missing update file: $name" }
 }
 
+$install = Join-Path $env:ProgramFiles 'SudoMCP'
+$hostExe = Join-Path $install 'SudoMcp.Host.exe'
+if (-not (Test-Path -LiteralPath $hostExe -PathType Leaf)) { throw "Installed updater not found: $hostExe" }
+if (-not (Test-Path -LiteralPath (Join-Path $install 'publisher.cer') -PathType Leaf)) {
+    throw 'Hot updates are not configured. Install the desktop baseline once with -PublisherCertificate before updating.'
+}
 $updatesRoot = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'SudoMCP\updates'))
 $null = New-Item -ItemType Directory -Path $updatesRoot -Force
 $id = [Guid]::NewGuid().ToString('N').ToLowerInvariant()
@@ -18,8 +24,6 @@ if (-not $destination.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)
     throw 'Generated update path failed its safety check.'
 }
 $temp = Join-Path $updatesRoot ('.stage-' + $id)
-$hostExe = Join-Path $env:ProgramFiles 'SudoMCP\SudoMcp.Host.exe'
-if (-not (Test-Path -LiteralPath $hostExe -PathType Leaf)) { throw "Installed updater not found: $hostExe" }
 
 try {
     $null = New-Item -ItemType Directory -Path $temp

@@ -35,13 +35,13 @@ internal sealed class Mcp
             while(!ct.IsCancellationRequested)
             {
                 var line=await Console.In.ReadLineAsync(ct);if(line is null)break;
-                lock(worker)worker.Refresh(restart:true);
                 JsonNode? id=null;
                 try
                 {
                     if(line.Length>Names.MaxMessage)throw new InvalidDataException();
                     var msg=JsonNode.Parse(line)??throw new JsonException();id=msg[McpNames.Id]?.DeepClone();
                     if(id is null)continue;
+                    lock(worker)worker.Refresh(restart:true);
                     var method=msg[McpNames.Method]?.GetValue<string>();
                     object result=method switch
                     {
@@ -83,7 +83,7 @@ internal sealed class Mcp
         {
             while(await timer.WaitForNextTickAsync(ct))
                 try{lock(worker)worker.Refresh();}
-                catch(Exception ex) when(ex is IOException or System.ComponentModel.Win32Exception)
+                catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
                 {RuntimeLog.Write(Names.Mcp,Errors.Offline,ex);}
         }
         catch(OperationCanceledException) when(ct.IsCancellationRequested){}

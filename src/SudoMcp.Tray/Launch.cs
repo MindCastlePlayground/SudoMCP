@@ -82,7 +82,7 @@ public static class Launch
     /// <summary>Starts the elevated worker detached from this window. Returns null on success or the failure text.</summary>
     public static async Task<string?> Worker(string grant, string? backend)
     {
-        var path = HostPath(backend);
+        var path = string.IsNullOrWhiteSpace(backend) ? Releases.Entry(Releases.Current, Names.HostExe) : HostPath(backend);
         if (!File.Exists(path)) return string.Format(Copy.Conn.HostMissing, HostDir(backend));
         try
         {

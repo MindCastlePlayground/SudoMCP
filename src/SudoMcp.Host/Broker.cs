@@ -167,17 +167,23 @@ internal sealed class Broker
     {
         // An old worker keeps its per-job cancellation and result channel, even after
         // another process has taken over the grant. It must not renew the new heartbeat.
-        if(r.TaskId is not null)
-        {
-            if(!jobs.TryGetValue(r.TaskId,out var task)||!Owned(task,p)||!workers.TryGetValue(task.Id,out var pid)||pid!=p.Pid)return Fail(Errors.Forbidden);
-            return new(){Cancel=cancelled.Contains(task.Id)};
-        }
         var current=Releases.Current;
         if(current!=release)
         {
             normalWorkers.Clear();grantWorkers.Clear();
             foreach(var grant in grants.Values)grant.HeartbeatAt=null;
             release=current;
+        }
+        if(r.TaskId is not null)
+        {
+            if(!jobs.TryGetValue(r.TaskId,out var task)||!Owned(task,p)||!workers.TryGetValue(task.Id,out var pid)||pid!=p.Pid)return Fail(Errors.Forbidden);
+            if(task.GrantId is { } grantId)
+            {
+                if(!p.Elevated||r.Id!=grantId)return Fail(Errors.Forbidden);
+                if(grantWorkers.TryGetValue(grantId,out var attached)&&attached==pid&&grants.TryGetValue(grantId,out var active))
+                    active.HeartbeatAt=DateTimeOffset.UtcNow;
+            }
+            return new(){Cancel=cancelled.Contains(task.Id)};
         }
         if(current!=Releases.Base && !ProcessPath.Is(p.Pid,Releases.Entry(current,AdminNames.Host)))
             return Fail(Errors.Retired);

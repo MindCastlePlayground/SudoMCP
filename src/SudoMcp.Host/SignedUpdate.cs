@@ -46,10 +46,12 @@ internal sealed record SignedUpdate(string Sequence, byte[] Archive, byte[] Sign
         if (key.KeySize < 2048 || !key.VerifyData(message, Signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))
             throw new CryptographicException();
 
-        var releases = Directory.CreateDirectory(Path.Combine(root, Releases.Folder));
-        if ((releases.Attributes & FileAttributes.ReparsePoint) != 0) throw new UnauthorizedAccessException();
+        var releases = new DirectoryInfo(Path.Combine(root, Releases.Folder));
+        var create = !releases.Exists;
+        if (create) releases.Create();
+        InstalledFiles.CheckPath(releases, create);
         using var exclusive = new FileStream(Path.Combine(releases.FullName, "publish.lock"),
-            FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+            FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
         if (long.Parse(Sequence) <= long.Parse(Releases.Current)) throw new InvalidOperationException(Seq);
         var destination = Releases.DirectoryFor(Sequence);
         if (Directory.Exists(destination)) throw new IOException(Seq);
@@ -60,6 +62,7 @@ internal sealed record SignedUpdate(string Sequence, byte[] Archive, byte[] Sign
         try
         {
             Extract(temporary);
+            InstalledFiles.CheckDirectory(new DirectoryInfo(temporary), created: true);
             Directory.Move(temporary, destination);
             owned = destination;
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -68,7 +71,7 @@ internal sealed record SignedUpdate(string Sequence, byte[] Archive, byte[] Sign
                 var start = new ProcessStartInfo(Path.Combine(destination, program))
                 {
                     UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = destination,
-                    ArgumentList = { AdminNames.Probe, Sequence }
+                    ArgumentList = { AdminNames.Probe, Sequence, Protocol.Product }
                 };
                 using var process = Process.Start(start) ?? throw new IOException(program);
                 try { await process.WaitForExitAsync(timeout.Token); }
@@ -76,6 +79,7 @@ internal sealed record SignedUpdate(string Sequence, byte[] Archive, byte[] Sign
                 if (process.ExitCode != 0) throw new InvalidDataException(program);
             }
             File.WriteAllText(marker, Sequence, Encoding.ASCII);
+            InstalledFiles.CheckPath(new FileInfo(marker), created: true);
             File.Move(marker, Path.Combine(root, Releases.Pointer), true);
             owned = null;
             return Sequence;
