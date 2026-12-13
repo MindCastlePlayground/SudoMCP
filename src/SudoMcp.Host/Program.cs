@@ -13,6 +13,22 @@ internal static class Program
         Console.CancelKeyPress+=(_,e)=>{e.Cancel=true;stop.Cancel();};
         try
         {
+            if(args.FirstOrDefault()==AdminNames.Probe) return Releases.Running==args.ElementAtOrDefault(1)?0:2;
+            if(args.FirstOrDefault()==AdminNames.Update && args.Length==2)
+            {
+                var reply=await new AdminClient().SendAsync(new(){Op=AdminOp.Update,Id=args[1]},stop.Token);
+                if(!reply.Ok || reply.Release is null){Console.Error.WriteLine(reply.Error);return 1;}
+                Console.WriteLine($"Activated release {reply.Release}");
+                return 0;
+            }
+            if(args.FirstOrDefault()==Names.Mcp && Releases.Running==Releases.Base && Releases.Current is { } current && current!=Releases.Base)
+            {
+                var start=new System.Diagnostics.ProcessStartInfo(Releases.Entry(current,Path.GetFileName(Environment.ProcessPath!))){UseShellExecute=false};
+                foreach(var arg in args)start.ArgumentList.Add(arg);
+                using var child=System.Diagnostics.Process.Start(start)??throw new IOException(Errors.Offline);
+                await child.WaitForExitAsync(stop.Token);
+                return child.ExitCode;
+            }
             if(args.FirstOrDefault() is Names.Broker or AdminNames.Mode) RuntimeLog.Write(args[0],RuntimeLog.Started);
             switch(args.FirstOrDefault())
             {

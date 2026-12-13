@@ -14,6 +14,7 @@ internal sealed class Worker
         var running=new Dictionary<string,(Task Work,CancellationTokenSource Stop)>();
         var session=Process.GetCurrentProcess().SessionId;
         var sessionStamp=SessionLife.Stamp(session);
+        var draining=false;
         try
         {
             while(!lifetime.IsCancellationRequested)
@@ -26,7 +27,14 @@ internal sealed class Worker
                     var pulse=await client.SendAsync(new(){Op=Ops.WorkerNext,Id=grant??"",Client=name,TaskId=item.Key},lifetime.Token);
                     if(!pulse.Ok||pulse.Cancel)item.Value.Stop.Cancel();
                 }
+                if(draining)
+                {
+                    if(running.Count==0)break;
+                    await Task.Delay(250,lifetime.Token);
+                    continue;
+                }
                 var response=await Poll(new(){Op=Ops.WorkerNext,Id=grant??"",Client=name},grant is null&&running.Count==0,parent,lifetime.Token);
+                if(response.Error==Errors.Retired)draining=true;
                 if(!response.Ok){if(running.Count==0)break;}
                 else if(response.Job is { } job)
                 {

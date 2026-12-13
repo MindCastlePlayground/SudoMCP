@@ -12,7 +12,8 @@ namespace SudoMcp.Host;
 internal sealed class AdminHost
 {
     readonly BrokerClient broker = new();
-    readonly Dictionary<string, Process> workers = [];
+    readonly Dictionary<string, WorkerPool> workers = [];
+    readonly TrayHandoff transfer = new();
     readonly SemaphoreSlim gate = new(1);
     readonly string sid = WindowsIdentity.GetCurrent().User!.Value;
     readonly int session = Process.GetCurrentProcess().SessionId;
@@ -44,12 +45,8 @@ internal sealed class AdminHost
         finally
         {
             life.Cancel();
-            foreach (var p in workers.Values)
-            {
-                try { if (!p.HasExited) p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
-                p.Dispose();
-            }
             try { await watch; } catch (OperationCanceledException) { }
+            foreach (var pool in workers.Values) pool.Dispose();
         }
     }
 
@@ -59,6 +56,18 @@ internal sealed class AdminHost
         {
             await Task.Delay(1000, life.Token);
             if (SessionLife.Stamp(session) != stamp) { RuntimeLog.Write(AdminNames.Mode, RuntimeLog.Session); life.Cancel(); }
+            await gate.WaitAsync(life.Token);
+            try
+            {
+                foreach (var (id, pool) in workers.ToArray())
+                {
+                    pool.Refresh();
+                    if (pool.Finished) { workers.Remove(id); pool.Dispose(); }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception)
+            { RuntimeLog.Write(AdminNames.Mode, AdminNames.Worker, ex); }
+            finally { gate.Release(); }
         }
     }
 
@@ -98,6 +107,23 @@ internal sealed class AdminHost
             if (text.Length > AdminNames.MaxMessage) return;
             var request = JsonSerializer.Deserialize<AdminRequest>(text.ToString(), Protocol.Json) ?? throw new InvalidDataException();
             var peer = Peer.Read(pipe);
+            if (request.Op == AdminOp.Update && peer.Sid == sid && peer.Session == session)
+            {
+                AdminResponse result;
+                try
+                {
+                    SignedUpdate? package = null;
+                    pipe.RunAsClient(() => package = SignedUpdate.Read(request.Id));
+                    result = new() { Ready = true, Release = await package!.PublishAsync() };
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    RuntimeLog.Write(AdminNames.Mode, AdminNames.UpdateFailed, ex);
+                    result = Fail(AdminNames.UpdateFailed + ":" + ex.GetType().Name);
+                }
+                await writer.WriteLineAsync(JsonSerializer.Serialize(result, Protocol.Json));
+                return;
+            }
             var reply = peer.Sid != sid || peer.Session != session ? Fail(AdminNames.Forbidden) : await Dispatch(request, peer, limit.Token);
             await writer.WriteLineAsync(JsonSerializer.Serialize(reply, Protocol.Json).AsMemory(), limit.Token);
         }
@@ -106,9 +132,10 @@ internal sealed class AdminHost
 
     async Task<AdminResponse> Dispatch(AdminRequest r, Peer peer, CancellationToken ct)
     {
-        if (r.Op == AdminOp.Status) return new() { Ready = true };
+        if (r.Op == AdminOp.Status) return new() { Ready = true, Release = Releases.Current };
+        if (r.Op is AdminOp.LeaveTray or AdminOp.JoinTray) return transfer.Exchange(r, ProcessPath.Read(peer.Pid));
         if (r.Op is not (AdminOp.Approve or AdminOp.Resume) || string.IsNullOrEmpty(r.Id) || r.Id.Length > 200) return Fail(AdminNames.Invalid);
-        if (!ProcessPath.Is(peer.Pid, Path.Combine(AdminNames.Directory, AdminNames.Tray))) return Fail(AdminNames.Forbidden);
+        if (!ProcessPath.Is(peer.Pid, Releases.Entry(Releases.Current, AdminNames.Tray))) return Fail(AdminNames.Forbidden);
         await gate.WaitAsync(ct);
         try
         {
@@ -124,19 +151,18 @@ internal sealed class AdminHost
             else if (grant.State != AccessState.Active || grant.ExpiresAt <= DateTimeOffset.UtcNow) return Fail(Errors.Expired);
             if (workers.TryGetValue(r.Id, out var old))
             {
-                if (!old.HasExited) return new() { Ready = true, Grant = grant };
-                old.Dispose(); workers.Remove(r.Id);
+                old.Refresh(restart: true);
+                return new() { Ready = true, Grant = grant };
             }
             // A legacy worker can already own this grant. Never start a competing worker.
             if (grant.HeartbeatAt is { } heartbeat && DateTimeOffset.UtcNow - heartbeat < TimeSpan.FromSeconds(3)) return new() { Ready = true, Grant = grant };
-            var start = new ProcessStartInfo(Path.Combine(AdminNames.Directory, AdminNames.Host)) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = AdminNames.Directory };
-            start.ArgumentList.Add(Names.Worker); start.ArgumentList.Add(Names.Grant); start.ArgumentList.Add(r.Id);
-            start.ArgumentList.Add(Names.Parent); start.ArgumentList.Add(Environment.ProcessId.ToString());
-            var worker = Process.Start(start) ?? throw new IOException(AdminNames.Worker); workers[r.Id] = worker;
+            var worker = new WorkerPool(null, r.Id);
+            worker.Refresh();
+            workers[r.Id] = worker;
             for (var i = 0; i < 20; i++)
             {
                 await Task.Delay(100, ct);
-                if (worker.HasExited) return Fail(AdminNames.Worker);
+                if (worker.Exited) return Fail(AdminNames.Worker);
                 var state = await broker.SendAsync(new() { Op = Ops.Snapshot }, ct);
                 var current = state.Snapshot?.Grants.FirstOrDefault(g => g.Id == r.Id);
                 if (current?.HeartbeatAt is not null) return new() { Ready = true, Grant = current };

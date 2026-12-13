@@ -70,6 +70,7 @@ public sealed record AccessInfo
 }
 public sealed record JobInfo
 {
+    public string? WorkerRelease {get;set;}
     public string Id {get;init;}="";
     public string Client {get;init;}="";
     public string ClientName {get;init;}="";
@@ -137,7 +138,7 @@ public sealed class BrokerClient
         {
             var buffer=new StringBuilder(32768);var length=buffer.Capacity;
             if(!QueryFullProcessImageName(handle,0,buffer,ref length))throw new IOException("Cannot verify broker path");
-            var expected=ExpectedHostPath??Path.Combine(AppContext.BaseDirectory,"SudoMcp.Host.exe");
+            var expected=ExpectedHostPath??Path.Combine(Releases.Root,AdminNames.Host);
             if(!string.Equals(Path.GetFullPath(expected),Path.GetFullPath(buffer.ToString()),StringComparison.OrdinalIgnoreCase))throw new IOException("Unexpected broker executable");
         }
         finally{CloseHandle(handle);}

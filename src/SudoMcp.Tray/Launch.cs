@@ -41,7 +41,7 @@ public static class Launch
 {
     const int ErrorCancelled = 1223;
 
-    public static string HostDir(string? backend) => string.IsNullOrWhiteSpace(backend) ? AppContext.BaseDirectory : Path.GetFullPath(backend);
+    public static string HostDir(string? backend) => string.IsNullOrWhiteSpace(backend) ? Releases.Root : Path.GetFullPath(backend);
     public static string HostPath(string? backend) => Path.Combine(HostDir(backend), Names.HostExe);
 
     public static bool IsAdmin()

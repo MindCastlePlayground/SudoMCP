@@ -12,16 +12,19 @@ public static class AdminNames
     public const string Mode = "admin", Host = "SudoMcp.Host.exe", Tray = "SudoMcp.Tray.exe", Launcher = "SudoMcp.Admin.exe";
     public const string Folder = "SudoMCP", Prefix = "SudoMCP-Admin-";
     public const string Offline = "admin_unavailable", Forbidden = "admin_forbidden", Invalid = "admin_invalid_request", Protected = "admin_requires_protected_install", Worker = "admin_worker_failed";
-    public const int MaxMessage = 4096;
+    public const int MaxMessage = 65536;
+    public const string Update = "update", UpdateFailed = "update_failed", Probe = "--probe-release";
     public static string Directory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Folder);
     public static string Pipe => Protocol.Pipe + ".admin." + WindowsIdentity.GetCurrent().User!.Value + "." + Process.GetCurrentProcess().SessionId;
 }
-public enum AdminOp { Status, Approve, Resume }
+public enum AdminOp { Status, Approve, Resume, Update, LeaveTray, JoinTray }
+public sealed record TrayTransfer(bool Passing, string[] Automatic, bool Show);
 public sealed record AdminRequest
 {
     public AdminOp Op { get; init; }
     public string Id { get; init; } = "";
     public DateTimeOffset? ExpiresAt { get; init; }
+    public TrayTransfer? Tray { get; init; }
 }
 public sealed record AdminResponse
 {
@@ -29,6 +32,8 @@ public sealed record AdminResponse
     public string Error { get; init; } = "";
     public bool Ready { get; init; }
     public AccessInfo? Grant { get; init; }
+    public TrayTransfer? Tray { get; init; }
+    public string? Release { get; init; }
 }
 public static class ProcessPath
 {
@@ -55,7 +60,7 @@ public sealed class AdminClient
     public async Task<AdminResponse> SendAsync(AdminRequest request, CancellationToken ct = default)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(request.Op == AdminOp.Status ? TimeSpan.FromSeconds(1) : TimeSpan.FromSeconds(8));
+        limit.CancelAfter(TimeSpan.FromSeconds(request.Op switch { AdminOp.Status => 1, AdminOp.Update => 45, _ => 8 }));
         using var pipe = new NamedPipeClientStream(".", AdminNames.Pipe, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Impersonation);
         await pipe.ConnectAsync(limit.Token);
         if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle.DangerousGetHandle(), out var pid) ||

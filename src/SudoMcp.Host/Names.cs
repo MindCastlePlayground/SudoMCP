@@ -13,6 +13,7 @@ internal static class ClientNameRules
 }
 internal static class Errors
 {
+    public const string Retired="worker_retired";
     public const string HistoryMissing="history_record_missing_or_invalid";
     public const string Description="description_required", TaskName="task_name_required";
     public const string Missing="not_found", Forbidden="forbidden", Elevation="requires_user_elevation", Invalid="invalid_request", Conflict="request_id_conflict", Expired="grant_inactive", Offline="worker_offline", Full="capacity_reached";

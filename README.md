@@ -171,6 +171,16 @@ args = ["mcp", "--client", "codex", "--display-name", "Codex"]
 
 **怎么选？** 默认每条命令独立运行；只需在命令之间传几个值时用 context；确实需要整个 shell 状态（变量、函数、目录）时才用 session。
 
+## Windows 桌面版热更新
+
+首次安装支持热更新的版本时，用 `scripts/install-desktop.ps1 -UserSid $sid -Source artifacts/package -PublisherCertificate <可信发布者公钥证书.cer>` 固定发布密钥。请通过可信渠道核对证书。没有固定密钥的安装不接受免确认更新。旧版首次迁移仍需管理员安装，先等现有命令完成。
+
+发布端在 PowerShell 7 中运行 `scripts/new-update.ps1 -Source artifacts/package -Sequence 1 -CertificateThumbprint <签名证书指纹>`。私钥留在发布端的当前用户证书存储区，后续版本使用严格递增的序号。将产物中的 `update.zip`、`update.sig` 和 `update.seq` 一起交给安装端。
+
+安装端执行 `scripts/update.ps1 -Source <更新包目录>`。已运行的管理员后台校验签名、序号和程序入口，再原子切换版本。更新无需再次审批，不改变客户端授权范围和到期时间。通行模式和自动授权列表仅在同次登录的托盘热切换中交接，普通重启仍默认关闭。
+
+正在执行的命令由旧进程完成，依然可以取消或读取结果。排队和新提交的命令交给新版。持久 PowerShell 会话的内存变量不跨版本迁移。已连接的 MCP 客户端保留原连接和工具列表，新连接使用新版入口。安装根目录的代理、管理员协调器和启动器作为常驻组件保留，更新这些组件需要维护安装。历史版本目录在旧进程退出后仍保留。
+
 ## 信任边界
 
 以下说明授权范围、撤销效果，以及审计数据的保存方式。

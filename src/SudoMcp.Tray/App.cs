@@ -9,6 +9,7 @@ namespace SudoMcp.Tray;
 
 public sealed class App : Application
 {
+    const int Relaunch = 73;
     public static bool Quitting { get; private set; }
     public System.Windows.Media.ImageSource? Icon { get; private set; }
 
@@ -30,7 +31,10 @@ public sealed class App : Application
     [STAThread]
     public static int Main(string[] argv)
     {
+        if (argv.FirstOrDefault() == AdminNames.Probe) return Releases.Running == argv.ElementAtOrDefault(1) ? 0 : 2;
         var a = Args.Parse(argv);
+        var root = a.Mode == Mode.Tray && a.BackendDir is null && Releases.Running == Releases.Base;
+        if (root && Releases.Current != Releases.Base) return RunReleases(argv);
         Launch.Backend = a.BackendDir;
         if (a.Mode == Mode.Export)
         {
@@ -50,7 +54,23 @@ public sealed class App : Application
         using (var ico = new MemoryStream(Glyphs.AppIco()))
             app.Icon = BitmapFrame.Create(ico, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, _) => { if (s is Window w && w.Icon is null) w.Icon = app.Icon; }));
-        return app.Run();
+        var result = app.Run();
+        return root && result == Relaunch ? RunReleases([]) : result;
+    }
+
+    // Keep the process monitored by the desktop daemon alive across UI replacements.
+    static int RunReleases(string[] args)
+    {
+        while (true)
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(Releases.Entry(Releases.Current, AdminNames.Tray))
+                { UseShellExecute = false };
+            foreach (var arg in args) start.ArgumentList.Add(arg);
+            using var child = System.Diagnostics.Process.Start(start) ?? throw new IOException(AdminNames.Tray);
+            child.WaitForExit();
+            if (child.ExitCode != Relaunch) return child.ExitCode;
+            args = [];
+        }
     }
 
     protected override void OnStartup(StartupEventArgs e)
@@ -98,11 +118,17 @@ public sealed class App : Application
         // Nothing is built until it is needed: the tray runs lean until a notice or the user opens the window.
         vm.Shrink();
         reclaim = new Reclaim(Timing.Reclaim, Hold, Drop);
-        tray = new TrayHost(vm, Show, Quit, Warm);
+        TrayTransfer? prior = null;
+        if (Releases.Running != Releases.Base && args.BackendDir is null)
+        {
+            try { prior = Task.Run(() => new AdminClient().SendAsync(new() { Op = AdminOp.JoinTray })).GetAwaiter().GetResult().Tray; }
+            catch (Exception ex) { TrayLog.Write(DiagStage.Recovery, AdminNames.Update, ex); }
+        }
+        tray = new TrayHost(vm, Show, Quit, Warm, prior);
         L.Changed += () => Dispatcher.BeginInvoke(Relang);
         monitor.Start();
         coord.Start();
-        if (args.Show) Show(null);
+        if (args.Show || prior?.Show == true) Show(null);
     }
 
     /// <summary>
@@ -170,6 +196,39 @@ public sealed class App : Application
         if (vm is null || Quitting) return;
         vm.Apply(s);
         tray?.Render();
+        if (args.BackendDir is null && tray is { ChangingAccess: false, Updating: false } && !vm.Busy &&
+            Releases.Current != Releases.Running) ReplaceTray();
+    }
+
+    void ReplaceTray()
+    {
+        if (tray is null || vm is null || monitor is null) return;
+        tray.Updating = true;
+        try
+        {
+            var state = tray.Capture(window?.IsVisible == true);
+            var request = new AdminRequest { Op = AdminOp.LeaveTray, Id = Releases.Running, Tray = state };
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+            var reply = Task.Run(() => new AdminClient().SendAsync(request, timeout.Token)).GetAwaiter().GetResult();
+            if (!reply.Ok) throw new IOException(reply.Error);
+        }
+        catch (Exception ex)
+        {
+            tray.Updating = false;
+            TrayLog.Write(DiagStage.Recovery, AdminNames.Update, ex);
+            return;
+        }
+        Quitting = true;
+        reclaim?.Cancel();
+        tray.Dispose();
+        vm.Remotes.Dispose();
+        window?.Close();
+        coord?.Dispose();
+        monitor.Dispose();
+        showSignal?.Dispose();
+        single?.ReleaseMutex();
+        single?.Dispose();
+        Shutdown(Relaunch);
     }
 
     void Show(Tab? tab)

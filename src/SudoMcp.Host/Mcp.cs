@@ -26,13 +26,16 @@ internal sealed class Mcp
     private readonly Dictionary<string,Dictionary<string,string?>> contexts=[];
     public async Task RunAsync(CancellationToken ct)
     {
-        var worker=StartWorker();
+        using var worker=new WorkerPool(client,null);
+        worker.Refresh();
+        using var watch=CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var refresh=RefreshWorkers(worker,watch.Token);
         try
         {
             while(!ct.IsCancellationRequested)
             {
                 var line=await Console.In.ReadLineAsync(ct);if(line is null)break;
-                if(worker.HasExited){worker.Dispose();worker=StartWorker();}
+                lock(worker)worker.Refresh(restart:true);
                 JsonNode? id=null;
                 try
                 {
@@ -56,7 +59,7 @@ internal sealed class Mcp
                 }
             }
         }
-        finally{try{if(!worker.HasExited)worker.Kill(true);}catch(InvalidOperationException){}worker.Dispose();}
+        finally{watch.Cancel();await refresh;}
     }
     private object Initialize(JsonNode msg)
     {
@@ -73,11 +76,17 @@ internal sealed class Mcp
     {
         try{return node?.GetValue<string>();}catch(InvalidOperationException){return null;}
     }
-    private Process StartWorker()
+    private static async Task RefreshWorkers(WorkerPool worker,CancellationToken ct)
     {
-        var start=new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=false,CreateNoWindow=true};
-        start.ArgumentList.Add(Names.Worker);start.ArgumentList.Add(Names.Client);start.ArgumentList.Add(client);start.ArgumentList.Add(Names.Parent);start.ArgumentList.Add(Environment.ProcessId.ToString());
-        return Process.Start(start)??throw new IOException();
+        using var timer=new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while(await timer.WaitForNextTickAsync(ct))
+                try{lock(worker)worker.Refresh();}
+                catch(Exception ex) when(ex is IOException or System.ComponentModel.Win32Exception)
+                {RuntimeLog.Write(Names.Mcp,Errors.Offline,ex);}
+        }
+        catch(OperationCanceledException) when(ct.IsCancellationRequested){}
     }
     private async Task<object> Call(JsonNode? p,CancellationToken ct)
     {

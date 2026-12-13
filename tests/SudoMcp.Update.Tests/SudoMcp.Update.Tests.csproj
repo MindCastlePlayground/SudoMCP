@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <DefineConstants>$(DefineConstants);PWMC_TEST_CHANNEL</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/SudoMcp.Shared/*.cs" />
+    <Compile Include="../../src/SudoMcp.Host/SignedUpdate.cs;../../src/SudoMcp.Host/TrayHandoff.cs;../../src/SudoMcp.Host/Names.cs;../../src/SudoMcp.Host/Broker.cs;../../src/SudoMcp.Host/Peer.cs;../../src/SudoMcp.Host/StateStore.cs;../../src/SudoMcp.Host/HistoryStore.cs;../../src/SudoMcp.Host/RuntimeLog.cs;../../src/SudoMcp.Host/SessionLife.cs" />
+  </ItemGroup>
+</Project>

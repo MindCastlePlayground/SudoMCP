@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$UserSid,
-    [string]$Source='artifacts\package'
+    [string]$Source='artifacts\package',
+    [string]$PublisherCertificate
 )
 $ErrorActionPreference='Stop'
 
@@ -45,6 +46,16 @@ try {
     $sourcePath=[IO.Path]::GetFullPath($(if([IO.Path]::IsPathRooted($Source)){$Source}else{Join-Path $root $Source}))
     if(-not (Test-Path -LiteralPath $sourcePath -PathType Container)){throw 'Source directory does not exist.'}
     [DesktopInstall]::Check($sourcePath)
+    if (Test-Path -LiteralPath (Join-Path $sourcePath 'publisher.cer')) { throw 'Supply the trusted certificate separately with -PublisherCertificate.' }
+    foreach ($reserved in 'current.txt','releases') {
+        if (Test-Path -LiteralPath (Join-Path $sourcePath $reserved)) { throw "Reserved update path: $reserved" }
+    }
+    if ($PublisherCertificate) {
+        $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new((Resolve-Path -LiteralPath $PublisherCertificate).Path)
+        $rsa = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPublicKey($cert)
+        if (!$rsa -or $rsa.KeySize -lt 2048) { throw 'An RSA publisher certificate of at least 2048 bits is required.' }
+        $rsa.Dispose()
+    }
     $files=@(Get-ChildItem -LiteralPath $sourcePath -Force -Recurse)
     foreach($item in $files){if($item.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Source contains a reparse point: $($item.FullName)"}}
     foreach($name in @([DesktopInstall]::HostName,[DesktopInstall]::TrayName,[DesktopInstall]::AdminName)) {if(-not (Test-Path -LiteralPath (Join-Path $sourcePath $name) -PathType Leaf)){throw "Missing required source file: $name"}}
@@ -71,6 +82,9 @@ try {
     } else { New-Item -ItemType Directory -Path $target | Out-Null }
     [DesktopInstall]::Acl($target)
     Copy-Item -Path (Join-Path $sourcePath '*') -Destination $target -Recurse -Force
+    if ($PublisherCertificate) {
+        [IO.File]::WriteAllBytes((Join-Path $target 'publisher.cer'), $cert.Export([Security.Cryptography.X509Certificates.X509ContentType]::Cert))
+    }
     & icacls.exe (Join-Path $target '*') /reset /T /C | Out-Null
     if($LASTEXITCODE -ne 0){throw 'Installed file ACL reset failed'}
     [DesktopInstall]::Acl($target)

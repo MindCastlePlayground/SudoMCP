@@ -16,6 +16,7 @@ internal sealed class Broker
     private readonly Dictionary<string,int> workers=[];
     private readonly Dictionary<string,int> grantWorkers=[];
     private readonly Dictionary<string,int> normalWorkers=[];
+    private string release=Releases.Base;
     private readonly Dictionary<string,long> sessionStamps=[];
     private readonly HashSet<string> cancelled=[];
     private readonly StateStore store=new();
@@ -87,7 +88,7 @@ internal sealed class Broker
         while(sb.Length<Names.MaxMessage){if(await reader.ReadAsync(buf,ct)==0)break;if(buf[0]=='\n')return sb.ToString();sb.Append(buf[0]);}
         throw new InvalidDataException("message_size");
     }
-    private Response Dispatch(Request r,Peer p)
+    internal Response Dispatch(Request r,Peer p)
     {
         if(r.Client.Length>100 || r.Label.Length>500 || r.Id.Length>200 || r.TaskName is null || r.TaskName.Length>200 || (r.ClientName is not null&&!ClientNameRules.IsValid(r.ClientName)))return Fail(Errors.Invalid);
         switch(r.Op)
@@ -164,6 +165,22 @@ internal sealed class Broker
     }
     private Response Next(Request r,Peer p)
     {
+        // An old worker keeps its per-job cancellation and result channel, even after
+        // another process has taken over the grant. It must not renew the new heartbeat.
+        if(r.TaskId is not null)
+        {
+            if(!jobs.TryGetValue(r.TaskId,out var task)||!Owned(task,p)||!workers.TryGetValue(task.Id,out var pid)||pid!=p.Pid)return Fail(Errors.Forbidden);
+            return new(){Cancel=cancelled.Contains(task.Id)};
+        }
+        var current=Releases.Current;
+        if(current!=release)
+        {
+            normalWorkers.Clear();grantWorkers.Clear();
+            foreach(var grant in grants.Values)grant.HeartbeatAt=null;
+            release=current;
+        }
+        if(current!=Releases.Base && !ProcessPath.Is(p.Pid,Releases.Entry(current,AdminNames.Host)))
+            return Fail(Errors.Retired);
         AccessInfo? g=null;
         if(!string.IsNullOrEmpty(r.Id))
         {
@@ -172,11 +189,6 @@ internal sealed class Broker
             grantWorkers[g.Id]=p.Pid;
             // Running tasks may finish after expiry/revocation; no new work is dispatched.
             g.HeartbeatAt=DateTimeOffset.UtcNow;
-        }
-        if(r.TaskId is not null)
-        {
-            if(!jobs.TryGetValue(r.TaskId,out var task)||!Owned(task,p)||!workers.TryGetValue(task.Id,out var pid)||pid!=p.Pid)return Fail(Errors.Forbidden);
-            return new(){Cancel=cancelled.Contains(task.Id)};
         }
         if(g is not null&&g.State!=AccessState.Active)return Fail(Errors.Expired);
         if(g is null)
@@ -188,7 +200,7 @@ internal sealed class Broker
         var job=jobs.Values.FirstOrDefault(j=>Owned(j,p)&&j.State==JobState.Queued&&(g is null?j.Run.Privilege==Privilege.Normal&&j.Client==r.Client:j.Run.Privilege==Privilege.Elevated&&j.GrantId==g.Id));
         if(job is null)return new();
         if(g is null&&p.Elevated)return Fail("normal_worker_must_not_be_elevated");
-        job.State=JobState.Running;workers[job.Id]=p.Pid;
+        job.State=JobState.Running;job.WorkerRelease=release;workers[job.Id]=p.Pid;
         return new(){Job=job};
     }
     private Response Complete(Request r,Peer p)

@@ -38,10 +38,19 @@ public sealed class TrayHost : IDisposable
 
     /// <summary>A notice is open or a quick approval is running; the main window must not be torn down meanwhile.</summary>
     public bool Busy => approving || popup is not null;
+    public bool Updating { get; set; }
+    public bool ChangingAccess => approving || changing != 0;
+    int changing;
+    public TrayTransfer Capture(bool showWindow) => new(vm.PassMode, [..autoGrants], showWindow);
 
-    public TrayHost(MainVm vm, Action<Tab?> show, Action quit, Action warm)
+    public TrayHost(MainVm vm, Action<Tab?> show, Action quit, Action warm, TrayTransfer? prior = null)
     {
         this.vm = vm; this.show = show; this.quit = quit; this.warm = warm;
+        if (prior is not null)
+        {
+            autoGrants.UnionWith(prior.Automatic);
+            vm.PassMode = prior.Passing;
+        }
         status = new(Copy.Conn.Connecting) { Enabled = false };
         privilege = new(Copy.Tray.Privilege) { Enabled = false };
         admin = new(Copy.Gate.Checking, null, (_, _) => { show(null); vm.Fix.Ask(Part.Exec); });
@@ -154,21 +163,28 @@ public sealed class TrayHost : IDisposable
 
     async Task EndAutomatic()
     {
-        foreach (var id in autoGrants.ToArray())
+        changing++;
+        try
         {
-            try
+            foreach (var id in autoGrants.ToArray())
             {
-                var reply = await vm.Send(new Request { Op = Ops.Revoke, Id = id });
-                if (!reply.Ok) throw new InvalidOperationException(Fmt.Err(reply));
-                autoGrants.Remove(id);
+                try
+                {
+                    var reply = await vm.Send(new Request { Op = Ops.Revoke, Id = id });
+                    if (!reply.Ok) throw new InvalidOperationException(Fmt.Err(reply));
+                    autoGrants.Remove(id);
+                }
+                catch (Exception ex) { vm.Fault(ex); }
             }
-            catch (Exception ex) { vm.Fault(ex); }
         }
+        finally { changing--; }
     }
 
     async Task Allow(GrantVm grant)
     {
-        await grant.Submit(true);
+        changing++;
+        try { await grant.Submit(true); }
+        finally { changing--; }
         if (!grant.Accepted)
         {
             if (!disposed && !Muted && grant.Notice.Length > 0) Balloon(grant.Notice, true);
@@ -271,10 +287,11 @@ public sealed class TrayHost : IDisposable
 
     void Notify()
     {
+        if (Updating) return;
         var ids = Pending();
         if (Muted) toast?.Close();
         attempted.IntersectWith(ids);
-        autoGrants.RemoveWhere(id => !vm.Access.Any(g => g.Id == id && g.IsActive) && !vm.Requests.Any(g => g.Id == id));
+        if (vm.Online) autoGrants.RemoveWhere(id => !vm.Access.Any(g => g.Id == id && g.IsActive) && !vm.Requests.Any(g => g.Id == id));
         if (vm.PassMode)
         {
             ClosePopup();
