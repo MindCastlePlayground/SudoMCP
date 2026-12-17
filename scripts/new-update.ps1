@@ -7,6 +7,7 @@ param(
     [string]$Output = (Join-Path (Split-Path -Parent $PSScriptRoot) 'artifacts\update')
 )
 $ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression
 
 $root = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 if (-not [IO.Path]::IsPathRooted($Source)) { $Source = Join-Path $root $Source }
@@ -64,7 +65,9 @@ try {
         $bytes = $stream.ToArray()
     } finally { $stream.Dispose() }
 
-    $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $hash = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '') }
+    finally { $sha.Dispose() }
     $message = "SudoMCP/v1`n$Sequence`n$hash`n"
     $data = [Text.Encoding]::ASCII.GetBytes($message)
     $signature = $rsa.SignData($data, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)

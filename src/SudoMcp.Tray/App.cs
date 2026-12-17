@@ -23,6 +23,10 @@ public sealed class App : Application
     (Rect Box, bool Max) spot = (Rect.Empty, false);
     Mutex? single;
     EventWaitHandle? showSignal;
+    RegisteredWaitHandle? showRegistration;
+    // The original tray can remain alive as the desktop daemon's launcher.
+    // Its old registered wait must never consume a newer tray's activation.
+    static string ShowEvent => Releases.Running == Releases.Base ? Names.ShowEvent : Names.ShowEvent + "." + Releases.Running;
     readonly FaultGuard faults = new(Timing.FaultWindow, Timing.MaxFaults);
     bool recovering, recovered;
 
@@ -104,12 +108,12 @@ public sealed class App : Application
         if (!first)
         {
             // A second launch is explicit user intent: surface the running instance, then leave.
-            try { EventWaitHandle.OpenExisting(Names.ShowEvent).Set(); }
+            try { using var signal = EventWaitHandle.OpenExisting(ShowEvent); signal.Set(); }
             catch (Exception ex) { TrayLog.Write(DiagStage.SignalFailed, null, ex); }
             Shutdown(); return;
         }
-        showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, Names.ShowEvent);
-        ThreadPool.RegisterWaitForSingleObject(showSignal, (_, _) => Dispatcher.BeginInvoke(() => Show(null)), null, -1, false);
+        showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEvent);
+        showRegistration = ThreadPool.RegisterWaitForSingleObject(showSignal, (_, _) => Dispatcher.BeginInvoke(() => Show(null)), null, -1, false);
 
         monitor = new Monitor(args.BackendDir, s => Dispatcher.BeginInvoke(DispatcherPriority.Background, () => Publish(s)));
         coord = new Coord(g => Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { if (!Quitting) { vm?.Apply(g); tray?.Render(); } }));
@@ -226,10 +230,16 @@ public sealed class App : Application
         window?.Close();
         coord?.Dispose();
         monitor.Dispose();
-        showSignal?.Dispose();
+        ReleaseShowSignal();
         single?.ReleaseMutex();
         single?.Dispose();
         Shutdown(Relaunch);
+    }
+
+    void ReleaseShowSignal()
+    {
+        showRegistration?.Unregister(null);
+        showSignal?.Dispose();
     }
 
     void Show(Tab? tab)
@@ -291,7 +301,7 @@ public sealed class App : Application
         coord?.Dispose();
         monitor.Dispose();
         monitor.StopOwned();
-        showSignal?.Dispose();
+        ReleaseShowSignal();
         single?.ReleaseMutex();
         Shutdown();
     }

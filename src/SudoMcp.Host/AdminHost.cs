@@ -48,8 +48,13 @@ internal sealed class AdminHost
         {
             while (!stop.IsCancellationRequested)
             {
-                clients.RemoveAll(t => t.IsCompletedSuccessfully);
-                if (clients.Count >= ClientLimit) { await await Task.WhenAny(clients); continue; }
+                if (clients.Count >= ClientLimit) await Task.WhenAny(clients);
+                for (int i = clients.Count - 1; i >= 0; i--)
+                {
+                    if (!clients[i].IsCompleted) continue;
+                    await clients[i];
+                    clients.RemoveAt(i);
+                }
                 NamedPipeServerStream? pipe = null;
                 try
                 {
