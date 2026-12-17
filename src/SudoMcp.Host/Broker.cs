@@ -186,7 +186,7 @@ internal sealed class Broker
             if(task.GrantId is { } grantId)
             {
                 if(!p.Elevated||r.Id!=grantId)return Fail(Errors.Forbidden);
-                if(grantWorkers.TryGetValue(grantId,out var attached)&&attached==pid&&grants.TryGetValue(grantId,out var active))
+                if(grantWorkers.TryGetValue(grantId,out var attached)&&attached==pid&&grants.TryGetValue(grantId,out var active)&&active.State==AccessState.Active)
                     active.HeartbeatAt=DateTimeOffset.UtcNow;
             }
             return new(){Cancel=cancelled.Contains(task.Id)};
@@ -197,12 +197,12 @@ internal sealed class Broker
         if(!string.IsNullOrEmpty(r.Id))
         {
             if(!p.Elevated||!grants.TryGetValue(r.Id,out g)||!Owned(g,p))return Fail(Errors.Forbidden);
+            if(g.State!=AccessState.Active)return Fail(Errors.Expired);
             if(grantWorkers.TryGetValue(g.Id,out var previous)&&previous!=p.Pid&&Alive(previous))return Fail("worker_already_attached");
             grantWorkers[g.Id]=p.Pid;
             // Running tasks may finish after expiry/revocation; no new work is dispatched.
             g.HeartbeatAt=DateTimeOffset.UtcNow;
         }
-        if(g is not null&&g.State!=AccessState.Active)return Fail(Errors.Expired);
         if(g is null)
         {
             var key=$"{p.Sid}|{p.Session}|{r.Client}";

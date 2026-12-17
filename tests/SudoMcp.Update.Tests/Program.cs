@@ -78,9 +78,11 @@ static void CheckRecovery(Peer worker)
     var waiting = Command();
     service.Dispatch(waiting, client);
     access.ExpiresAt = DateTimeOffset.UtcNow.AddSeconds(-1);
+    var heartbeat = access.HeartbeatAt;
     Check(!service.Dispatch(poll with { PollStamp = 4 }, worker).Ok &&
-        service.Dispatch(waiting, client).Job?.State == JobState.Expired, "expired grant dispatched work");
-    var pending = service.Dispatch(Command(), client);
+        access.HeartbeatAt == heartbeat && service.Dispatch(waiting, client).Job?.State == JobState.Expired, "expired grant dispatched work");
+    Check(service.Dispatch(Command(), client).Error == Errors.TaskName, "expired grant bypassed task name");
+    var pending = service.Dispatch(Command() with { TaskName = "second request" }, client);
     Check(pending.Job?.State == JobState.NeedsApproval && pending.Grant?.Id != access.Id, "renewed expired grant");
     var id = pending.Grant!.Id;
     Check(service.Dispatch(new() { Op = Ops.Approve, Id = id }, worker).Ok, "second approval");

@@ -10,7 +10,7 @@
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D4)](#环境要求)
 [![.NET 8](https://img.shields.io/badge/.NET-8-512BD4)](#环境要求)
 [![MCP stdio](https://img.shields.io/badge/MCP-stdio-3346C8)](#mcp-工具)
-[![Source 0.6.0](https://img.shields.io/badge/source-0.6.0-3346C8)](#version-note)
+[![Source 0.6.1](https://img.shields.io/badge/source-0.6.1-3346C8)](#version-note)
 [![Latest release](https://img.shields.io/github/v/release/MindCastlePlayground/SudoMCP?label=latest%20release)](https://github.com/MindCastlePlayground/SudoMCP/releases)
 
 **中文** · [English](README.en.md)
@@ -30,7 +30,7 @@ SudoMCP 由一个本地 stdio MCP 服务和一个 Windows 托盘应用组成。�
 <a id="version-note"></a>
 
 > [!IMPORTANT]
-> **当前源码版本为 0.6.0。** 从源码构建 Windows 程序，按[部署说明](DESIGN.md)安装 Linux 端。两端均使用 `sudomcp` 作为 MCP 配置名。
+> **当前 Windows 源码版本为 0.6.1。** 从源码构建 Windows 程序，按[部署说明](DESIGN.md)安装 Linux 端。两端均使用 `sudomcp` 作为 MCP 配置名。
 
 ## 核心能力
 

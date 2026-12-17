@@ -49,7 +49,7 @@ public static class Fmt
     {
         JobState.NeedsApproval => Copy.State.NeedsApproval, JobState.NeedsSession => Copy.State.NeedsSession, JobState.Queued => Copy.State.Queued,
         JobState.Running => Copy.State.Running, JobState.Succeeded => Copy.State.Succeeded, JobState.Failed => Copy.State.Failed,
-        JobState.Cancelled => Copy.State.Cancelled, JobState.Rejected => Copy.State.Rejected, JobState.Expired => Copy.State.TimedOut, _ => Copy.State.Unknown
+        JobState.Cancelled => Copy.State.Cancelled, JobState.Rejected => Copy.State.Rejected, JobState.Expired => Copy.State.Expired, _ => Copy.State.Unknown
     };
 
     public static Tone Tone(JobState s) => s switch

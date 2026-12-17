@@ -35,7 +35,7 @@ def run():
         try:
             server = broker()
             worker = start('worker', '--client', Test.CLIENT, '--parent', str(os.getpid()))
-            command = "Add-Content -Path .\one.txt -Value once; Start-Sleep 2"
+            command = r"Add-Content -Path .\one.txt -Value once; Start-Sleep 2"
             job = submit('one', command)
             Test.wait_state(host, job['id'], 'running')
             marker = Path(folder) / 'one.txt'
