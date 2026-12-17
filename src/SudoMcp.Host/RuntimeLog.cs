@@ -6,6 +6,7 @@ namespace SudoMcp.Host;
 internal static class RuntimeLog
 {
     internal const string Started = "started", Stopped = "stopped", Fatal = "fatal", Client = "client_disconnected", Session = "session_ended";
+    internal const string Offline = "broker_offline", Reconnected = "broker_reconnected", Disconnected = "disconnected_before_accept";
     const string Folder = "logs", FileName = "runtime.log", Previous = "runtime.previous.log";
     const int Limit = 524288;
     static readonly object Gate = new();
@@ -15,7 +16,7 @@ internal static class RuntimeLog
         {
             lock (Gate)
             {
-                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AdminNames.Folder, Folder);
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Protocol.Product, Folder);
                 Directory.CreateDirectory(dir);
                 var path = Path.Combine(dir, FileName);
                 if (System.IO.File.Exists(path) && new FileInfo(path).Length > Limit)
@@ -31,4 +32,14 @@ internal static class PipeFault
 {
     const int Busy = 231;
     public static bool IsBusy(IOException error) => (error.HResult & 0xffff) == Busy;
+    // A client can open and close the published instance before ConnectNamedPipe runs.
+    public static async Task<bool> AcceptAsync(System.IO.Pipes.NamedPipeServerStream pipe, string mode, CancellationToken ct)
+    {
+        try { await pipe.WaitForConnectionAsync(ct); return true; }
+        catch (IOException ex) when ((uint)ex.HResult is 0x8007006D or 0x800700E8 or 0x800700E9)
+        {
+            RuntimeLog.Write(mode, RuntimeLog.Disconnected, ex);
+            return false;
+        }
+    }
 }

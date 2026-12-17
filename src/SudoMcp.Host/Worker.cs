@@ -15,6 +15,7 @@ internal sealed class Worker
         var session=Process.GetCurrentProcess().SessionId;
         var sessionStamp=SessionLife.Stamp(session);
         var draining=false;
+        var offline=false;
         try
         {
             while(!lifetime.IsCancellationRequested)
@@ -22,32 +23,36 @@ internal sealed class Worker
                 if(parent>0&&!Alive(parent))break;
                 if(sessionStamp!=0&&SessionLife.Stamp(session)!=sessionStamp)break;
                 foreach(var id in running.Where(x=>x.Value.Work.IsCompleted).Select(x=>x.Key).ToArray()){await running[id].Work;running[id].Stop.Dispose();running.Remove(id);}
-                foreach(var item in running)
+                try
                 {
-                    var pulse=await client.SendAsync(new(){Op=Ops.WorkerNext,Id=grant??"",Client=name,TaskId=item.Key},lifetime.Token);
-                    if(!pulse.Ok||pulse.Cancel)item.Value.Stop.Cancel();
+                    foreach(var item in running)
+                    {
+                        var pulse=await client.SendAsync(new(){Op=Ops.WorkerNext,Id=grant??"",Client=name,TaskId=item.Key},lifetime.Token);
+                        if(!pulse.Ok||pulse.Cancel)item.Value.Stop.Cancel();
+                    }
+                    if(!draining && running.Count<4)
+                    {
+                        var response=await client.SendAsync(new(){Op=Ops.WorkerNext,Id=grant??"",Client=name,
+                            RunningIds=[..running.Keys],PollStamp=Stopwatch.GetTimestamp()},lifetime.Token);
+                        if(!response.Ok)draining=true;
+                        else if(response.Job is { } job)
+                        {
+                            var ct=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+                            running[job.Id]=(Execute(executor,job,ct.Token,lifetime.Token),ct);
+                        }
+                    }
+                    if(draining && running.Count==0)break;
                 }
-                if(draining)
+                catch(Exception ex) when(Transport(ex,lifetime.Token))
                 {
-                    if(running.Count==0)break;
-                    await Task.Delay(250,lifetime.Token);
+                    // Re-check parent and login before reconnecting. Never re-run a command.
+                    if(!offline)RuntimeLog.Write(Names.Worker,RuntimeLog.Offline,ex);
+                    offline=true;
+                    await Task.Delay(750,lifetime.Token);
                     continue;
                 }
-                var response=await Poll(new(){Op=Ops.WorkerNext,Id=grant??"",Client=name},grant is null&&running.Count==0,parent,lifetime.Token);
-                if(response.Error==Errors.Retired)draining=true;
-                if(!response.Ok){if(running.Count==0)break;}
-                else if(response.Job is { } job)
-                {
-                    var ct=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-                    running[job.Id]=(Execute(executor,job,ct.Token),ct);
-                }
-                // At most four active processes per worker; polling still handles cancellation.
-                while(running.Count>=4&&!running.Values.Any(t=>t.Work.IsCompleted))
-                {
-                    await Task.Delay(250,lifetime.Token);
-                    foreach(var item in running){var pulse=await client.SendAsync(new(){Op=Ops.WorkerNext,Id=grant??"",Client=name,TaskId=item.Key},lifetime.Token);if(!pulse.Ok||pulse.Cancel)item.Value.Stop.Cancel();}
-                }
-                await Task.Delay(250,lifetime.Token);
+                if(offline){RuntimeLog.Write(Names.Worker,RuntimeLog.Reconnected);offline=false;}
+                await Task.Delay(running.Count==0 && grant is null ? 750 : 250,lifetime.Token);
             }
         }
         finally
@@ -58,18 +63,9 @@ internal sealed class Worker
             foreach(var item in running.Values)item.Stop.Dispose();
         }
     }
-    private async Task<Response> Poll(Request request,bool retry,int parent,CancellationToken ct)
-    {
-        while(true)
-        {
-            ct.ThrowIfCancellationRequested();
-            if(parent>0&&!Alive(parent))throw new OperationCanceledException();
-            try{return await client.SendAsync(request,ct);}
-            catch(Exception ex) when(retry&&!ct.IsCancellationRequested&&(ex is IOException or TimeoutException or OperationCanceledException))
-            {await Task.Delay(500,ct);}
-        }
-    }
-    private async Task Execute(Executor executor,JobInfo job,CancellationToken ct)
+    private static bool Transport(Exception ex,CancellationToken ct)=>
+        !ct.IsCancellationRequested && ex is IOException or TimeoutException or OperationCanceledException;
+    private async Task Execute(Executor executor,JobInfo job,CancellationToken ct,CancellationToken lifetime)
     {
         ExecutionResult result;
         try
@@ -80,9 +76,16 @@ internal sealed class Worker
         }
         catch(OperationCanceledException){result=new(){Cancelled=true,ExitCode=-1};}
         catch(Exception ex){result=new(){ExitCode=-1,Error=ex.GetType().Name};}
-        try{await client.SendAsync(new(){Op=Ops.WorkerResult,Id=job.Id,Result=result});}catch(IOException){}catch(OperationCanceledException){}
+        // Only retry reporting the same result. A broker that already accepted
+        // it or restarted rejects this job, so no command is submitted again.
+        var report=new Request{Op=Ops.WorkerResult,Id=job.Id,Result=result};
+        while(!lifetime.IsCancellationRequested)
+        {
+            try{await client.SendAsync(report,lifetime);return;}
+            catch(Exception ex) when(Transport(ex,lifetime)){await Task.Delay(750,lifetime);}
+        }
     }
-    private static bool Alive(int pid){try{return !Process.GetProcessById(pid).HasExited;}catch(ArgumentException){return false;}}
+    private static bool Alive(int pid){try{using var process=Process.GetProcessById(pid);return !process.HasExited;}catch(ArgumentException){return false;}}
 }
 internal static class SessionCommands
 {

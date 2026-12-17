@@ -16,6 +16,7 @@ internal sealed class Broker
     private readonly Dictionary<string,int> workers=[];
     private readonly Dictionary<string,int> grantWorkers=[];
     private readonly Dictionary<string,int> normalWorkers=[];
+    private readonly Dictionary<int,long> polls=[];
     private string release=Releases.Base;
     private readonly Dictionary<string,long> sessionStamps=[];
     private readonly HashSet<string> cancelled=[];
@@ -35,7 +36,11 @@ internal sealed class Broker
             NamedPipeServerStream pipe;
             try { pipe=OpenPipe(); }
             catch(IOException ex) when(PipeFault.IsBusy(ex)) { await Task.Delay(100,ct);continue; }
-            try {await pipe.WaitForConnectionAsync(ct); _=Serve(pipe,ct);}
+            try
+            {
+                if(!await PipeFault.AcceptAsync(pipe,Names.Broker,ct)){pipe.Dispose();continue;}
+                _=Task.Run(()=>Serve(pipe,ct));
+            }
             catch {pipe.Dispose(); if(ct.IsCancellationRequested)break;throw;}
         }
     }
@@ -72,7 +77,7 @@ internal sealed class Broker
                 Response response;
                 lock(gate)
                 {
-                    Sweep();response=Dispatch(req,peer);ArchiveOverflow();
+                    response=Dispatch(req,peer);ArchiveOverflow();
                     if(req.Op is Ops.Submit or Ops.Approve or Ops.Deny or Ops.Revoke or Ops.WorkerResult or Ops.Cancel or Ops.RequestAccess || req.Op==Ops.WorkerNext&&response.Job is not null)
                         store.Save(grants.Values,jobs.Values,fingerprints);
                 }
@@ -90,6 +95,7 @@ internal sealed class Broker
     }
     internal Response Dispatch(Request r,Peer p)
     {
+        Sweep();
         if(r.Client.Length>100 || r.Label.Length>500 || r.Id.Length>200 || r.TaskName is null || r.TaskName.Length>200 || (r.ClientName is not null&&!ClientNameRules.IsValid(r.ClientName)))return Fail(Errors.Invalid);
         switch(r.Op)
         {
@@ -203,6 +209,17 @@ internal sealed class Broker
             if(normalWorkers.TryGetValue(key,out var owner)&&owner!=p.Pid&&Alive(owner))return new();
             normalWorkers[key]=p.Pid;
         }
+        // An assignment response may have been lost. Only the same worker can
+        // report its outstanding jobs. Never dispatch an uncertain job again.
+        if(r.RunningIds is { Length: <= 4 } running)
+        {
+            if(polls.TryGetValue(p.Pid,out var last)&&last>=r.PollStamp)return new();
+            polls[p.Pid]=r.PollStamp;
+            foreach(var pair in workers)
+                if(pair.Value==p.Pid && jobs.TryGetValue(pair.Key,out var prior) && Owned(prior,p)
+                    && prior.State==JobState.Running && prior.GrantId==g?.Id && !running.Contains(pair.Key))
+                    prior.State=JobState.OutcomeUnknown;
+        }
         var job=jobs.Values.FirstOrDefault(j=>Owned(j,p)&&j.State==JobState.Queued&&(g is null?j.Run.Privilege==Privilege.Normal&&j.Client==r.Client:j.Run.Privilege==Privilege.Elevated&&j.GrantId==g.Id));
         if(job is null)return new();
         if(g is null&&p.Elevated)return Fail("normal_worker_must_not_be_elevated");
@@ -227,12 +244,20 @@ internal sealed class Broker
         foreach(var j in jobs.Values)
         {
             if(j.State==JobState.NeedsApproval&&now-j.CreatedAt>TimeSpan.FromHours(24))j.State=JobState.Expired;
-            if(j.State==JobState.Queued&&j.GrantId is not null&&grants[j.GrantId].State!=AccessState.Active)j.State=JobState.NeedsSession;
+            if(j.State is JobState.Queued or JobState.NeedsSession && j.GrantId is not null &&
+                (!grants.TryGetValue(j.GrantId,out var grant)||grant.State!=AccessState.Active))j.State=JobState.Expired;
             if(j.State==JobState.Running&&workers.TryGetValue(j.Id,out var pid)&&!Alive(pid))j.State=JobState.OutcomeUnknown;
         }
-        foreach(var pair in normalWorkers.Where(p=>!Alive(p.Value)).ToArray())normalWorkers.Remove(pair.Key);
-        ArchiveOverflow();
+        // The owner is checked directly on contention. Avoid probing every
+        // connected process on every idle poll.
+        if(Environment.TickCount64>=nextPrune)
+        {
+            nextPrune=Environment.TickCount64+30000;
+            foreach(var pid in polls.Keys.Where(pid=>!Alive(pid)).ToArray())polls.Remove(pid);
+            foreach(var pair in normalWorkers.Where(p=>!Alive(p.Value)).ToArray())normalWorkers.Remove(pair.Key);
+        }
     }
+    private long nextPrune;
     private void ArchiveOverflow()
     {
         foreach(var old in jobs.Values.Where(j=>Terminal(j.State)&&!archived.Contains(j.Id)).ToArray())
@@ -270,9 +295,16 @@ internal sealed class Broker
     private static bool Alive(int pid){try{using var process=System.Diagnostics.Process.GetProcessById(pid);return !process.HasExited;}catch(ArgumentException){return false;}}
     private void Restore()
     {
-        var previous=store.Load()??new([],[],[]);
+        var previous=store.Load();
+        if(previous is null)return;
         foreach(var g in previous.Grants){if(g.State is AccessState.Active or AccessState.Pending)End(g,AccessEnd.Restart);g.HeartbeatAt=null;grants[g.Id]=g;}
-        foreach(var j in previous.Jobs){if(!Terminal(j.State))j.State=JobState.OutcomeUnknown;jobs[j.Id]=j;}
+        foreach(var j in previous.Jobs)
+        {
+            if(!Terminal(j.State))j.State=j.State==JobState.Running?JobState.OutcomeUnknown:JobState.Expired;
+            jobs[j.Id]=j;
+        }
         foreach(var pair in previous.Fingerprints)fingerprints[pair.Key]=pair.Value;
+        ArchiveOverflow();
+        store.Save(grants.Values,jobs.Values,fingerprints);
     }
 }

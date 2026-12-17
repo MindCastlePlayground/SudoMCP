@@ -256,6 +256,29 @@ public static class Check
             Shared(host, $"{Report.Main} {tag} {t}", SharedOn[t]);
         }
         Note(vm.Requests.Count > 0 && vm.Access.Count > 0 && vm.Tasks.Count > 0, Report.Layout, $"{Report.Main} {tag} sample data loaded");
+        var stale = Snap();
+        var grant = stale.Grants.Single(g => g.State == AccessState.Active);
+        grant.HeartbeatAt = Now.AddMinutes(-2);
+        stale.Jobs.Add(Job("lost-worker", JobState.Queued, grant.Id, Spec("Check the service", "Get-Service")));
+        vm.Seed(new Status(Conn.Online, stale, Now, "", true, false), Tab.Access);
+        vm.SelAcc = vm.Access.Single();
+        main.detail.BeginAnimation(UIElement.OpacityProperty, null);
+        main.rise.BeginAnimation(TranslateTransform.YProperty, null);
+        Lay(host, 1000, MainHeight, $"worker recovery {tag}", dir, Report.Main, tag, "worker-recovery");
+        var resume = Find<Button>(host, b => b.Command == vm.SelAcc.Restart);
+        Note(resume is { IsEnabled: true } && Shown(resume) && !vm.SelAcc.CanApprove, Report.Gate, $"{tag} stale worker can resume an active grant");
+        sent.Clear();
+        vm.Seed(new GateInfo(Gate.Down, "", Now));
+        vm.RecoverWorker().GetAwaiter().GetResult();
+        Note(sent.Count == 0 && !vm.SelAcc.CanResume, Report.Gate, $"{tag} offline coordinator blocks resume");
+        vm.Seed(new GateInfo(Gate.Ready, "", Now));
+        vm.RecoverWorker().GetAwaiter().GetResult();
+        vm.RecoverWorker().GetAwaiter().GetResult();
+        Note(sent.Count == 1 && sent[0].Op == AdminOp.Resume && sent[0].Id == grant.Id && sent[0].ExpiresAt is null,
+            Report.Gate, $"{tag} queued job resumes once without extending approval");
+        grant.ExpiresAt = Now.AddMinutes(-1);
+        Note(!vm.SelAcc.CanResume, Report.Gate, $"{tag} expired grant cannot resume");
+        sent.Clear();
         Ended(vm, main, host, tag, dir);
         Scrolls(vm, main, host, tag, dir);
         Inline(vm, main, host, sent, r => reply = r, tag, dir);

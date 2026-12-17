@@ -198,6 +198,7 @@ public sealed class App : Application
         tray?.Render();
         if (args.BackendDir is null && tray is { ChangingAccess: false, Updating: false } && !vm.Busy &&
             Releases.Current != Releases.Running) ReplaceTray();
+        else if (args.BackendDir is null && !Quitting && !vm.Busy) _ = vm.RecoverWorker();
     }
 
     void ReplaceTray()

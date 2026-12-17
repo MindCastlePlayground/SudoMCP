@@ -138,7 +138,7 @@
             </TextBlock>
             <!-- Actions keep one row; on a narrow pane the notice wraps instead of the buttons. -->
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-              <Button Style="{StaticResource {x:Static t:K.Secondary}}" Margin="10,0,0,0" Command="{Binding Restart}" IsEnabled="{Binding CanApprove}">
+              <Button Style="{StaticResource {x:Static t:K.Secondary}}" Margin="10,0,0,0" Command="{Binding Restart}" IsEnabled="{Binding CanResume}">
                 <Button.Visibility>
                   <MultiBinding Converter="{x:Static t:All.Vis}"><Binding Path="IsActive"/><Binding Path="Local"/><Binding Path="WorkerOn" Converter="{x:Static t:All.Not}"/></MultiBinding>
                 </Button.Visibility>

@@ -177,4 +177,5 @@ class HotUpdate:
             shutil.rmtree(temp, ignore_errors=True)
 
 
-HotUpdate.run()
+if __name__ == '__main__':
+    HotUpdate.run()

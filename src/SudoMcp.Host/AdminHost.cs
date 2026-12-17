@@ -35,7 +35,7 @@ internal sealed class AdminHost
                 try
                 {
                     using var pipe = Open();
-                    await pipe.WaitForConnectionAsync(life.Token);
+                    if (!await PipeFault.AcceptAsync(pipe, AdminNames.Mode, life.Token)) continue;
                     await Serve(pipe, life.Token);
                 }
                 // Pipe instance exhaustion is temporary; retry without terminating the coordinator.
@@ -152,23 +152,24 @@ internal sealed class AdminHost
                 grant = reply.Grant!;
             }
             else if (grant.State != AccessState.Active || grant.ExpiresAt <= DateTimeOffset.UtcNow) return Fail(Errors.Expired);
-            if (workers.TryGetValue(r.Id, out var old))
+            if (!workers.TryGetValue(r.Id, out var worker))
             {
-                old.Refresh(restart: true);
-                return new() { Ready = true, Grant = grant };
+                // A legacy worker can already own this grant.
+                if (grant.HeartbeatAt is { } heartbeat && DateTimeOffset.UtcNow - heartbeat < TimeSpan.FromSeconds(3))
+                    return new() { Ready = true, Grant = grant };
+                worker = new WorkerPool(null, r.Id);
+                workers[r.Id] = worker;
             }
-            // A legacy worker can already own this grant. Never start a competing worker.
-            if (grant.HeartbeatAt is { } heartbeat && DateTimeOffset.UtcNow - heartbeat < TimeSpan.FromSeconds(3)) return new() { Ready = true, Grant = grant };
-            var worker = new WorkerPool(null, r.Id);
-            worker.Refresh();
-            workers[r.Id] = worker;
+            var before = grant.HeartbeatAt;
+            worker.Refresh(restart: true);
             for (var i = 0; i < 20; i++)
             {
                 await Task.Delay(100, ct);
                 if (worker.Exited) return Fail(AdminNames.Worker);
                 var state = await broker.SendAsync(new() { Op = Ops.Snapshot }, ct);
                 var current = state.Snapshot?.Grants.FirstOrDefault(g => g.Id == r.Id);
-                if (current?.HeartbeatAt is not null) return new() { Ready = true, Grant = current };
+                if (current is not { State: AccessState.Active } || current.ExpiresAt <= DateTimeOffset.UtcNow) return Fail(Errors.Expired);
+                if (current.HeartbeatAt is { } tick && (before is null || tick > before)) return new() { Ready = true, Grant = current };
             }
             return Fail(AdminNames.Worker);
         }

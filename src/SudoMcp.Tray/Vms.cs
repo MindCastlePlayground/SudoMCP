@@ -103,7 +103,7 @@ public sealed class GrantVm : Bindable
     {
         this.main = main; info = a; Id = a.Id;
         Approve = new Relay(Submit, () => CanApprove);
-        Restart = new Relay(Resume, () => !Remote && IsActive && !WorkerOn && main.Ready && !sending);
+        Restart = new Relay(Resume, () => CanResume);
         Deny = new Confirm(() => Copy.Detail.Deny, () => Copy.Detail.ConfirmDeny, () => main.Act(Ops.Deny, Id, this, () => Copy.Detail.Denied, () => Copy.Verb.Deny), () => IsPending);
         Revoke = new Confirm(() => Copy.Detail.Revoke, () => Copy.Detail.ConfirmRevoke, () => main.Act(Ops.Revoke, Id, this, () => Copy.Detail.Revoked, () => Copy.Verb.Revoke), () => IsActive && main.Remotes.Available(Id));
     }
@@ -193,13 +193,15 @@ public sealed class GrantVm : Bindable
     static string Preview(Life l) => Lives.End(l) is { } e ? string.Format(Copy.Inline.Until, Fmt.Full(e)) : Copy.Inline.AtSignOut;
     public string Applies => Remote ? RemoteText.Scope : string.Format(Copy.Inline.Applies, Client);
     public bool Accepted { get; private set; }
+    public bool CanResume => Local && IsActive && !WorkerOn && main.Ready && !sending
+        && (End is null || End > DateTimeOffset.UtcNow);
     public bool CanApprove => IsPending && Available && !sending && !Accepted;
     public string Allows => Remote ? RemoteText.Root : string.Format(Copy.Inline.Allows, Client);
     public bool GateBad => !Remote && main.GateBad;
     public string GateBody => main.GateBody;
     public string GateAt => main.GateAt;
     public ICommand Recheck => main.Recheck;
-    public bool Sending { get => sending; private set { if (Set(ref sending, value)) { Raise(nameof(CanPick)); Raise(nameof(CanApprove)); Raise(nameof(ApproveText)); Raise(nameof(RestartText)); CommandManager.InvalidateRequerySuggested(); } } }
+    public bool Sending { get => sending; private set { if (Set(ref sending, value)) { Raise(nameof(CanPick)); Raise(nameof(CanApprove)); Raise(nameof(CanResume)); Raise(nameof(ApproveText)); Raise(nameof(RestartText)); CommandManager.InvalidateRequerySuggested(); } } }
     public bool CanPick => !sending && Available;
     public string ApproveText => sending ? Copy.Inline.Sending : Copy.Detail.Approve;
     public string RestartText => sending ? Copy.Inline.Resuming : Copy.Detail.RestartWorker;
@@ -228,9 +230,9 @@ public sealed class GrantVm : Bindable
         finally { Sending = false; }
     }
 
-    async Task Resume()
+    internal async Task Resume()
     {
-        if (sending) return;
+        if (!CanResume) return;
         Sending = true; Say("", false);
         try
         {
@@ -708,6 +710,27 @@ public sealed class MainVm : Bindable
     public bool IsEmpty => tab switch { Tab.Requests => Requests.Count == 0, Tab.Access => Access.Count == 0, _ => Tasks.Count == 0 };
     public string EmptyHead => tab switch { Tab.Requests => Copy.Empty.RequestsHead, Tab.Access => Copy.Empty.AccessHead, _ => Copy.Empty.TasksHead };
     public string EmptyBody => tab switch { Tab.Requests => Copy.Empty.RequestsBody, Tab.Access => Copy.Empty.AccessBody, _ => Copy.Empty.TasksBody };
+
+    long nextRecovery;
+    bool recoveringWorker;
+    readonly Dictionary<string,long> attempts = [];
+
+    // Resume only a live, already approved local grant with work waiting.
+    // The coordinator and broker independently check the original grant.
+    internal async Task RecoverWorker()
+    {
+        if (!Ready || recoveringWorker || status.Snap is not { } snapshot || Environment.TickCount64 < nextRecovery) return;
+        var now = Environment.TickCount64;
+        foreach (var id in attempts.Where(p => p.Value <= now).Select(p => p.Key).ToArray()) attempts.Remove(id);
+        var grant = Access.FirstOrDefault(g => g.CanResume && !attempts.ContainsKey(g.Id)
+            && snapshot.Jobs.Any(j => j.GrantId == g.Id && j.State == JobState.Queued && j.Run.Privilege == Privilege.Elevated));
+        if (grant is null) return;
+        recoveringWorker = true;
+        attempts[grant.Id] = now + 15000;
+        nextRecovery = now + 1000;
+        try { await grant.Resume(); }
+        finally { recoveringWorker = false; }
+    }
 
     public void Apply(Status s)
     {

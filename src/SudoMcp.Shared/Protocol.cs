@@ -47,6 +47,10 @@ public sealed record Request
     public string Client {get;init;}="agent";
     public string Label {get;init;}="";
     public string? TaskId {get;init;}
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? RunningIds {get;init;}
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long PollStamp {get;init;}
     public RunSpec? Run {get;init;}
     public DateTimeOffset? ExpiresAt {get;init;}
     public int Cursor {get;init;}
@@ -131,7 +135,6 @@ public sealed class BrokerClient
     private void VerifyServer(NamedPipeClientStream pipe)
     {
         if(!GetNamedPipeServerProcessId(pipe.SafePipeHandle.DangerousGetHandle(),out var pid))throw new IOException("Cannot identify broker");
-        using var process=Process.GetProcessById((int)pid);
         var handle=OpenProcess(0x1000,false,pid);
         if(handle==IntPtr.Zero)throw new IOException("Cannot verify broker executable");
         try

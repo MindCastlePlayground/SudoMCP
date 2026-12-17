@@ -24,6 +24,7 @@ internal static class Program
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(Text.Windows);
             if (args.Length == 2 && args[0] == "--send-status") return await SendStatus(args[1]);
             await BusyPipeIsRecoverable();
+            await ClosedBeforeAccept();
             await ClosedStreamIsContained();
             await ExitedPeerDoesNotBreakServe();
             Console.WriteLine("PASS: an exited status client does not fault its serving call; the next status client is served. Occupied-pipe errors are classified as recoverable.");
@@ -34,6 +35,24 @@ internal static class Program
             Console.Error.WriteLine($"FAIL: {error.Message}");
             return 1;
         }
+    }
+
+    private static async Task ClosedBeforeAccept()
+    {
+        var name = Text.Pipe + Guid.NewGuid().ToString("N");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var accept = HostType().Assembly.GetType("SudoMcp.Host.PipeFault")!.GetMethod("AcceptAsync")!;
+        async Task<bool> Connect(bool abrupt)
+        {
+            using var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+            using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await client.ConnectAsync(timeout.Token);
+            if (abrupt) client.Dispose();
+            return await (Task<bool>)accept.Invoke(null, [server, "test", timeout.Token])!;
+        }
+        Check(!await Connect(true), "Closed pipe was accepted");
+        Check(await Connect(false), "Following client could not connect");
+        Console.WriteLine("PASS: disconnect before WaitForConnectionAsync contained, next client accepted");
     }
 
     private static async Task ClosedStreamIsContained()
