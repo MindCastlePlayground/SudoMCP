@@ -25,6 +25,7 @@ internal static class Program
             if (args.Length == 2 && args[0] == "--send-status") return await SendStatus(args[1]);
             await BusyPipeIsRecoverable();
             await ClosedBeforeAccept();
+            await ConcurrentStatus();
             await ClosedStreamIsContained();
             await ExitedPeerDoesNotBreakServe();
             Console.WriteLine("PASS: an exited status client does not fault its serving call; the next status client is served. Occupied-pipe errors are classified as recoverable.");
@@ -53,6 +54,35 @@ internal static class Program
         Check(!await Connect(true), "Closed pipe was accepted");
         Check(await Connect(false), "Following client could not connect");
         Console.WriteLine("PASS: disconnect before WaitForConnectionAsync contained, next client accepted");
+    }
+
+    private static async Task ConcurrentStatus()
+    {
+        var name = Text.Pipe + Guid.NewGuid().ToString("N");
+        var host = Activator.CreateInstance(HostType(), nonPublic: true)!;
+        var listen = HostType().GetMethod("Listen", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        Func<NamedPipeServerStream> open = () => new(name, PipeDirection.InOut, 8, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var loop = (Task)listen.Invoke(host, [open, stop.Token])!;
+        using var busy = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        using var probe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        try
+        {
+            await busy.ConnectAsync(stop.Token);
+            await busy.WriteAsync("{\"op\":\"update\","u8.ToArray(), stop.Token);
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            await probe.ConnectAsync(limit.Token);
+            await probe.WriteAsync("{\"op\":\"status\"}\n"u8.ToArray(), limit.Token);
+            using var reader = new StreamReader(probe, leaveOpen: true);
+            var reply = await reader.ReadLineAsync(limit.Token);
+            Check(JsonSerializer.Deserialize<AdminResponse>(reply!, Protocol.Json)?.Ready == true, "Status blocked by update");
+            Console.WriteLine("PASS: status responds while another admin connection is busy");
+        }
+        finally
+        {
+            stop.Cancel();
+            try { await loop; } catch (OperationCanceledException) { }
+        }
     }
 
     private static async Task ClosedStreamIsContained()

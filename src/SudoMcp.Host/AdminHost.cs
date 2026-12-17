@@ -15,6 +15,8 @@ internal sealed class AdminHost
     readonly Dictionary<string, WorkerPool> workers = [];
     readonly TrayHandoff transfer = new();
     readonly SemaphoreSlim gate = new(1);
+    readonly SemaphoreSlim publishing = new(1);
+    const int ClientLimit = 8;
     readonly string sid = WindowsIdentity.GetCurrent().User!.Value;
     readonly int session = Process.GetCurrentProcess().SessionId;
 
@@ -28,26 +30,43 @@ internal sealed class AdminHost
         var stamp = SessionLife.Stamp(session);
         if (stamp == 0) throw new UnauthorizedAccessException(AdminNames.Forbidden);
         var watch = Watch(stamp, life);
-        try
-        {
-            while (!life.IsCancellationRequested)
-            {
-                try
-                {
-                    using var pipe = Open();
-                    if (!await PipeFault.AcceptAsync(pipe, AdminNames.Mode, life.Token)) continue;
-                    await Serve(pipe, life.Token);
-                }
-                // Pipe instance exhaustion is temporary; retry without terminating the coordinator.
-                catch (IOException e) when (PipeFault.IsBusy(e)) { await Task.Delay(100, life.Token); }
-            }
-        }
+        try { await Listen(Open, life.Token); }
         finally
         {
             life.Cancel();
             try { await watch; } catch (OperationCanceledException) { }
             foreach (var pool in workers.Values) pool.Dispose();
         }
+    }
+
+    // Publishing runs launch probes. Keep accepting status, handoff and approval
+    // requests while those processes start, without allowing parallel publishers.
+    async Task Listen(Func<NamedPipeServerStream> open, CancellationToken stop)
+    {
+        var clients = new List<Task>(ClientLimit);
+        try
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                clients.RemoveAll(t => t.IsCompletedSuccessfully);
+                if (clients.Count >= ClientLimit) { await await Task.WhenAny(clients); continue; }
+                NamedPipeServerStream? pipe = null;
+                try
+                {
+                    pipe = open();
+                    if (!await PipeFault.AcceptAsync(pipe, AdminNames.Mode, stop)) continue;
+                    var connected = pipe;
+                    clients.Add(Task.Run(async () =>
+                    {
+                        using (connected) await Serve(connected, stop);
+                    }));
+                    pipe = null;
+                }
+                catch (IOException e) when (PipeFault.IsBusy(e)) { await Task.Delay(100, stop); }
+                finally { pipe?.Dispose(); }
+            }
+        }
+        finally { await Task.WhenAll(clients); }
     }
 
     async Task Watch(long stamp, CancellationTokenSource life)
@@ -81,7 +100,7 @@ internal sealed class AdminHost
         acl.AddAccessRule(new(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null), PipeAccessRights.FullControl, AccessControlType.Allow));
         acl.AddAccessRule(new(new SecurityIdentifier(sid), PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize, AccessControlType.Allow));
         // High integrity process creates pipe; explicitly permit medium integrity clients to connect.
-        var pipe = NamedPipeServerStreamAcl.Create(AdminNames.Pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 4096, 4096, acl, HandleInheritability.None, PipeAccessRights.TakeOwnership);
+        var pipe = NamedPipeServerStreamAcl.Create(AdminNames.Pipe, PipeDirection.InOut, ClientLimit, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 4096, 4096, acl, HandleInheritability.None, PipeAccessRights.TakeOwnership);
         try { PipeLabel.Apply(pipe); return pipe; }
         catch { pipe.Dispose(); throw; }
     }
@@ -113,7 +132,8 @@ internal sealed class AdminHost
             if (request.Op == AdminOp.Update && peer.Sid == sid && peer.Session == session)
             {
                 AdminResponse result;
-                try
+                if (!publishing.Wait(0)) result = Fail(AdminNames.UpdateBusy);
+                else try
                 {
                     SignedUpdate? package = null;
                     pipe.RunAsClient(() => package = SignedUpdate.Read(request.Id));
@@ -124,6 +144,7 @@ internal sealed class AdminHost
                     RuntimeLog.Write(AdminNames.Mode, AdminNames.UpdateFailed, ex);
                     result = Fail(AdminNames.UpdateFailed + ":" + ex.GetType().Name);
                 }
+                finally { publishing.Release(); }
                 await writer.WriteLineAsync(JsonSerializer.Serialize(result, Protocol.Json));
                 return;
             }
@@ -136,7 +157,10 @@ internal sealed class AdminHost
     async Task<AdminResponse> Dispatch(AdminRequest r, Peer peer, CancellationToken ct)
     {
         if (r.Op == AdminOp.Status) return new() { Ready = true, Release = Releases.Current };
-        if (r.Op is AdminOp.LeaveTray or AdminOp.JoinTray) return transfer.Exchange(r, ProcessPath.Read(peer.Pid));
+        if (r.Op is AdminOp.LeaveTray or AdminOp.JoinTray)
+        {
+            lock (transfer) return transfer.Exchange(r, ProcessPath.Read(peer.Pid));
+        }
         if (r.Op is not (AdminOp.Approve or AdminOp.Resume) || string.IsNullOrEmpty(r.Id) || r.Id.Length > 200) return Fail(AdminNames.Invalid);
         if (!ProcessPath.Is(peer.Pid, Releases.Entry(Releases.Current, AdminNames.Tray))) return Fail(AdminNames.Forbidden);
         await gate.WaitAsync(ct);

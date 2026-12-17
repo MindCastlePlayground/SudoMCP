@@ -70,7 +70,8 @@ try {
         foreach($item in @(Get-ChildItem -LiteralPath $target -Force -Recurse)){if($item.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Install directory contains a reparse point: $($item.FullName)"}}
     }
     $procs=Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($target+'\',[StringComparison]::OrdinalIgnoreCase) }
-    if($procs){throw 'Close SudoMCP processes running from the install directory, then retry.'}
+    if($procs){throw 'Desktop installation is running. Use scripts/update.ps1 with a signed package. Do not move or overwrite running files.'}
+    if(Test-Path -LiteralPath (Join-Path $target 'current.txt')){throw 'Existing numbered release. Use scripts/update.ps1. Replacing the baseline would leave the current release unchanged.'}
     if(Test-Path -LiteralPath $data){[DesktopInstall]::Check($data)}
     New-Item -ItemType Directory -Path $data -Force | Out-Null
     [DesktopInstall]::Acl($data)

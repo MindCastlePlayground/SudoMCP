@@ -13,7 +13,7 @@ public static class AdminNames
     public const string Folder = "SudoMCP", Prefix = "SudoMCP-Admin-";
     public const string Offline = "admin_unavailable", Forbidden = "admin_forbidden", Invalid = "admin_invalid_request", Protected = "admin_requires_protected_install", Worker = "admin_worker_failed";
     public const int MaxMessage = 65536;
-    public const string Update = "update", UpdateFailed = "update_failed", Probe = "--probe-release";
+    public const string Update = "update", UpdateFailed = "update_failed", UpdateBusy = "update_busy", Probe = "--probe-release";
     public static string Directory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Folder);
     public static string Pipe => Protocol.Pipe + ".admin." + WindowsIdentity.GetCurrent().User!.Value + "." + Process.GetCurrentProcess().SessionId;
 }

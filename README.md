@@ -10,7 +10,7 @@
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D4)](#环境要求)
 [![.NET 8](https://img.shields.io/badge/.NET-8-512BD4)](#环境要求)
 [![MCP stdio](https://img.shields.io/badge/MCP-stdio-3346C8)](#mcp-工具)
-[![Source 0.6.1](https://img.shields.io/badge/source-0.6.1-3346C8)](#version-note)
+[![Source 0.6.2](https://img.shields.io/badge/source-0.6.2-3346C8)](#version-note)
 [![Latest release](https://img.shields.io/github/v/release/MindCastlePlayground/SudoMCP?label=latest%20release)](https://github.com/MindCastlePlayground/SudoMCP/releases)
 
 **中文** · [English](README.en.md)
@@ -30,7 +30,7 @@ SudoMCP 由一个本地 stdio MCP 服务和一个 Windows 托盘应用组成。�
 <a id="version-note"></a>
 
 > [!IMPORTANT]
-> **当前 Windows 源码版本为 0.6.1。** 从源码构建 Windows 程序，按[部署说明](DESIGN.md)安装 Linux 端。两端均使用 `sudomcp` 作为 MCP 配置名。
+> **当前 Windows 源码版本为 0.6.2。** 从源码构建 Windows 程序，按[部署说明](DESIGN.md)安装 Linux 端。两端均使用 `sudomcp` 作为 MCP 配置名。
 
 ## 核心能力
 
@@ -173,7 +173,15 @@ args = ["mcp", "--client", "codex", "--display-name", "Codex"]
 
 ## Windows 桌面版热更新
 
-首次安装支持热更新的版本时，用 `scripts/install-desktop.ps1 -UserSid $sid -Source artifacts/package -PublisherCertificate <可信发布者公钥证书.cer>` 固定发布密钥。请通过可信渠道核对证书。没有固定密钥的安装不接受免确认更新。旧版首次迁移仍需管理员安装，先等现有命令完成。
+**正在使用的桌面版只走签名更新。** 不移动或覆盖已运行的程序。Windows 会把进程映像路径改成备份路径，导致管理员身份校验失败。原有三个局部更新脚本也只接受完整签名包。
+
+**本机自行构建**。已安装 0.6.1 或更新的基础版本且尚未固定发布者时，通过获准的管理员会话执行一次 `scripts/enable-local-updates.ps1`。它为本机生成独立的不可导出 RSA 密钥，私钥限管理员和 SYSTEM，公钥固定在安装目录。不会替换现有发布者，不向系统根证书库添加信任，也不重启程序。
+
+1. 用普通用户执行 `scripts/build.ps1`。确认构建来源可信，签名后的程序可以管理员身份运行。
+2. 通过已授权的管理员会话执行 `scripts/new-update.ps1 -LocalPublisher -Sequence 1`。序号需高于安装目录 `current.txt` 中的值，首次从 1 开始。
+3. 普通用户在 PowerShell 7.4 或更新版中执行 `scripts/update.ps1`。它读取 `artifacts/update`，检查管理员后台返回的版本，并在托盘原本运行时检查新版托盘和 Broker。若切换后检查超时，先核对 `current.txt` 和托盘状态，避免重复提交。
+
+**使用独立发布端**。首次安装支持热更新的版本时，用 `scripts/install-desktop.ps1 -UserSid $sid -Source artifacts/package -PublisherCertificate <可信发布者公钥证书.cer>` 固定发布密钥。请通过可信渠道核对证书。没有固定密钥的安装不接受免确认更新。不具备热更新能力的旧版需要先在命令完成后维护安装。
 
 发布端在 PowerShell 7 中运行 `scripts/new-update.ps1 -Source artifacts/package -Sequence 1 -CertificateThumbprint <签名证书指纹>`。使用独立的 RSA 发布密钥（至少 2048 位），私钥只保留在受控发布端的当前用户证书存储区。能使用该私钥的账户可以发布以管理员权限运行的代码。请勿复用远程连接的客户端证书。后续版本使用严格递增的序号。将产物中的 `update.zip`、`update.sig` 和 `update.seq` 一起交给安装端。
 
